@@ -114,7 +114,7 @@ export function caseText(o, src, attachments = []) {
     const lg = src.logs;
     L.push(`${t.logs}: ${lg.stats.files} files, ${lg.stats.lines} lines, ${iso(lg.stats.minT)} - ${iso(lg.stats.maxT)}`);
     if (lg.findings.length) L.push(`${t.known}:`, ...lg.findings.slice(0, 10).map((f) => `- [${f.severity}] ${f.title} (${f.count} ${t.occ}, ${t.first} ${iso(f.first)})`));
-    const unk = lg.templates.filter((x) => !x.matched && x.lvl >= 3).slice(0, 5);
+    const unk = lg.templates.filter((x) => !x.matched && !x.muted && x.lvl >= 3).slice(0, 5);
     if (unk.length) L.push(`${t.unknown}:`, ...unk.map((x) => `- (${x.count}x) ${x.template.slice(0, 200)}`));
     if (lg.spikes.length) L.push(`${t.spikes}: ${lg.spikes.slice(0, 5).map((p) => `${iso(p.t)} (${p.count})`).join(', ')}`);
     L.push('');
@@ -159,7 +159,7 @@ export function findingsMd(src, o) {
       L.push(`### [${f.severity}] ${f.title}`, '', `Occurrences: ${f.count} · First: ${iso(f.first)} · Last: ${iso(f.last)} · Components: ${f.components.slice(0, 4).map((c) => c[0]).join(', ')}`, '');
       if (f.samples?.[0]) L.push('```', f.samples[0].line, '```', '');
     }
-    const unk = lg.templates.filter((x) => !x.matched && x.lvl >= 3).slice(0, 15);
+    const unk = lg.templates.filter((x) => !x.matched && !x.muted && x.lvl >= 3).slice(0, 15);
     if (unk.length) L.push('### Unrecognized errors (grouped)', '', ...unk.map((x) => `- (${x.count}x, ${x.components.slice(0, 2).map((c) => c[0]).join(', ')}) \`${x.template.slice(0, 300).replace(/`/g, "'")}\``), '');
   }
   return L.join('\n') + '\n';

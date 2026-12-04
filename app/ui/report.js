@@ -74,7 +74,7 @@ export function exportLogs(res, meta) {
       `</td><td>${f.count.toLocaleString('es-ES')}</td><td class="small">${esc(fmtTime(f.first))}<br>${esc(fmtTime(f.last))}</td></tr>`;
   }
   body += '</table>';
-  const unknown = res.templates.filter((t) => !t.matched && t.lvl >= 3).slice(0, 25);
+  const unknown = res.templates.filter((t) => !t.matched && !t.muted && t.lvl >= 3).slice(0, 25);
   if (unknown.length) {
     body += '<h2>Errores frecuentes sin firma conocida</h2><table><tr><th>Ocurrencias</th><th>Plantilla</th><th>Componentes</th></tr>' +
       unknown.map((t) => `<tr><td>${t.count.toLocaleString('es-ES')}</td><td><span class="id">${esc(t.template)}</span></td><td class="small">${esc(t.components.map((c) => c[0]).slice(0, 3).join(', '))}</td></tr>`).join('') + '</table>';

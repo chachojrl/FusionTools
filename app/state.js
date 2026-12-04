@@ -37,6 +37,7 @@ export async function loadStatic() {
   const disabled = await store.get('settings', 'disabledSignatures').catch(() => null);
   state.disabledSignatures = new Set(disabled?.value || []);
   state.custom = await store.all('signatures').catch(() => []);
+  state.muted = (await store.get('settings', 'mutedTemplates').catch(() => null))?.value || [];
   const active = await store.get('settings', 'activeClient').catch(() => null);
   state.clientId = active?.value || null;
 }

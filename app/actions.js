@@ -7,6 +7,7 @@ import { preflightRules } from './modules/preflight-rules.js';
 import { healthRules } from './modules/health-rules.js';
 import { preflightSteps, healthSteps } from './modules/remediation.js';
 import { store, uid } from './core/store.js';
+import { applyMuted } from './logs/noise.js';
 
 export const RULESETS = { preflight: preflightRules, health: healthRules };
 export const STEPS = { preflight: preflightSteps, health: healthSteps };
@@ -75,7 +76,7 @@ export function analyzeLogs(files, onProgress) {
     const h = (ev) => {
       const m = ev.data;
       if (m.type === 'progress') onProgress && onProgress(m);
-      else if (m.type === 'result') { w.removeEventListener('message', h); state.logs = m.result; state.logFiles = files.map((f) => f.webkitRelativePath || f.name); recordHistory().finally(emit); resolve(m.result); }
+      else if (m.type === 'result') { w.removeEventListener('message', h); state.logs = m.result; applyMuted(state.logs, state.muted); state.logFiles = files.map((f) => f.webkitRelativePath || f.name); recordHistory().finally(emit); resolve(m.result); }
       else if (m.type === 'error') { w.removeEventListener('message', h); reject(new Error(m.error)); }
     };
     w.addEventListener('message', h);
@@ -83,6 +84,15 @@ export function analyzeLogs(files, onProgress) {
     w.postMessage({ type: 'analyze', files, signatures: allSignatures(), refYear });
   });
 }
+/** Silencia (o deja de silenciar) una plantilla de error como ruido conocido. */
+export async function toggleMuted(entry) {
+  const i = (state.muted || []).findIndex((m) => m.re === entry.re);
+  state.muted = i >= 0 ? state.muted.filter((_, k) => k !== i) : [...(state.muted || []), { ...entry, at: Date.now() }];
+  await store.put('settings', { id: 'mutedTemplates', value: state.muted });
+  applyMuted(state.logs, state.muted);
+  emit();
+}
+
 export function cancelLogs() { worker && worker.postMessage({ type: 'cancel' }); }
 
 export function searchLogs(query) {

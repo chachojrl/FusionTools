@@ -3,7 +3,7 @@ import { state, loadStatic, onChange } from './state.js';
 import { icon, $, esc } from './ui/dom.js';
 import { store } from './core/store.js';
 
-export const VERSION = '1.9.0';
+export const VERSION = '1.10.0';
 
 const NAV = [
   { group: null, items: [{ path: '/', label: 'Inicio', icon: 'home' }] },
@@ -98,7 +98,14 @@ async function route() {
     window.scrollTo(0, 0);
   } catch (e) {
     console.error(e);
-    main.innerHTML = `<div class="page"><div class="notification error">${icon('error')}<div><b>Error cargando la vista.</b>${esc(e.message)}</div></div></div>`;
+    const stale = /module|import|fetch/i.test(e.message || '');
+    main.innerHTML = `<div class="page"><div class="notification error">${icon('error')}<div><b>Error cargando la vista.</b>${esc(e.message)}${stale ? '<div style="margin-top:8px">Suele pasar justo después de publicar una versión nueva: el navegador mezcla ficheros de la versión anterior. <button class="btn sm" id="hardReload" style="margin-left:8px">Actualizar la aplicación</button></div>' : ''}</div></div></div>`;
+    const hr = document.getElementById('hardReload');
+    if (hr) hr.onclick = async () => {
+      // Borra solo la caché de la aplicación (no los datos de IndexedDB: clientes, planes, cuestionarios…)
+      try { for (const k of await caches.keys()) await caches.delete(k); for (const r of await navigator.serviceWorker?.getRegistrations?.() || []) await r.unregister(); } catch {}
+      location.reload();
+    };
   }
 }
 
