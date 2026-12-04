@@ -3,7 +3,7 @@ import { state, loadStatic, onChange } from './state.js';
 import { icon, $, esc } from './ui/dom.js';
 import { store } from './core/store.js';
 
-export const VERSION = '1.8.0';
+export const VERSION = '1.9.0';
 
 const NAV = [
   { group: null, items: [{ path: '/', label: 'Inicio', icon: 'home' }] },
@@ -25,6 +25,7 @@ const NAV = [
     { path: '/asbuilt', label: 'Documento as-built', icon: 'doc' },
     { path: '/compare', label: 'Comparar bundles', icon: 'compare' },
     { path: '/upgrade', label: 'Preparar actualización', icon: 'upgrade' },
+    { path: '/support', label: 'Paquete para soporte IBM', icon: 'support' },
   ] },
   { group: 'Gestionar', items: [
     { path: '/clients', label: 'Clientes', icon: 'users' },
@@ -51,6 +52,7 @@ const ROUTES = {
   '/asbuilt': () => import('./views/asbuilt.js'),
   '/compare': () => import('./views/compare.js'),
   '/upgrade': () => import('./views/upgrade.js'),
+  '/support': () => import('./views/support.js'),
   '/collector': () => import('./views/collector.js'),
   '/load': () => import('./views/load.js'),
   '/preflight': () => import('./views/checks.js').then((m) => ({ render: (el) => m.render(el, 'preflight') })),

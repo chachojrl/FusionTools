@@ -1,14 +1,14 @@
 // Service worker: guarda la app en caché para que funcione sin conexión
 // (útil cuando estás en la VPN de un cliente sin salida a internet).
 // Estrategia: stale-while-revalidate para ficheros del propio sitio.
-const CACHE = 'fdt-v1.8.0';
+const CACHE = 'fdt-v1.9.0';
 const CORE = [
   './', 'index.html', 'assets/styles.css', 'app/main.js', 'app/state.js', 'app/actions.js',
-  'app/core/archive.js', 'app/core/bundle.js', 'app/core/model.js', 'app/core/matrix.js', 'app/core/steps.js', 'app/core/ipv4.js', 'app/core/xlsx.js', 'app/core/docx.js', 'app/core/rules.js', 'app/core/store.js',
-  'app/modules/preflight-rules.js', 'app/modules/health-rules.js', 'app/modules/remediation.js', 'app/modules/netplan.js', 'app/modules/sizing.js', 'app/modules/survey.js', 'app/modules/runbook.js', 'app/modules/asbuilt.js', 'app/modules/compare.js', 'app/modules/upgrade.js',
+  'app/core/archive.js', 'app/core/bundle.js', 'app/core/model.js', 'app/core/matrix.js', 'app/core/steps.js', 'app/core/ipv4.js', 'app/core/xlsx.js', 'app/core/htmldoc.js', 'app/core/rules.js', 'app/core/store.js',
+  'app/modules/preflight-rules.js', 'app/modules/health-rules.js', 'app/modules/remediation.js', 'app/modules/netplan.js', 'app/modules/sizing.js', 'app/modules/survey.js', 'app/modules/runbook.js', 'app/modules/asbuilt.js', 'app/modules/compare.js', 'app/modules/upgrade.js', 'app/modules/support.js', 'app/core/redact.js',
   'app/logs/normalize.js', 'app/logs/drain.js', 'app/logs/engine.js', 'app/workers/logs.worker.js',
   'app/ui/dom.js', 'app/ui/charts.js', 'app/ui/report.js', 'app/ui/steps.js',
-  'app/views/home.js', 'app/views/collector.js', 'app/views/load.js', 'app/views/checks.js', 'app/views/logs.js', 'app/views/netplan.js', 'app/views/sizing.js', 'app/views/survey.js', 'app/views/runbook.js', 'app/views/asbuilt.js', 'app/views/compare.js', 'app/views/upgrade.js',
+  'app/views/home.js', 'app/views/collector.js', 'app/views/load.js', 'app/views/checks.js', 'app/views/logs.js', 'app/views/netplan.js', 'app/views/sizing.js', 'app/views/survey.js', 'app/views/runbook.js', 'app/views/asbuilt.js', 'app/views/compare.js', 'app/views/upgrade.js', 'app/views/support.js',
   'app/views/inventory.js', 'app/views/clients.js', 'app/views/signatures.js', 'app/views/settings.js',
   'data/compat-matrix.json', 'signatures/index.json', 'collector/collector.sh',
   'vendor/fonts/IBMPlexSans-Regular.woff2', 'vendor/fonts/IBMPlexSans-SemiBold.woff2', 'vendor/fonts/IBMPlexSans-Light.woff2',

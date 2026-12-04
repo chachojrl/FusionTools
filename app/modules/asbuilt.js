@@ -1,9 +1,9 @@
 // Documento de entrega (as-built) o de diseño: junta el bundle (inventario y health check), el plan de red,
-// el cuestionario de sitio y el sizing en bloques para el generador de .docx.
+// el cuestionario de sitio y el sizing en bloques para el generador de documentos HTML.
 import { fmtTime } from '../ui/dom.js';
 import { counts } from '../core/rules.js';
 import { SERVICE_LABELS } from '../core/matrix.js';
-import { FILL } from '../core/docx.js';
+import { FILL } from '../core/htmldoc.js';
 import { ROLES } from './netplan.js';
 
 const ST = { fail: 'Fallo', warn: 'Aviso', ok: 'OK', info: 'Info', skip: 'Sin datos' };

@@ -1,9 +1,9 @@
-// Documento de entrega (as-built) o de diseño en Word.
+// Documento de entrega (as-built) o de diseño en HTML (imprimible a PDF).
 import { state } from '../state.js';
 import { html, icon, $, $$, download, toast } from '../ui/dom.js';
 import { store } from '../core/store.js';
 import { spec } from '../core/matrix.js';
-import { docx } from '../core/docx.js';
+import { htmlDoc } from '../core/htmldoc.js';
 import { parts, buildDoc } from '../modules/asbuilt.js';
 import { compute } from '../modules/netplan.js';
 import { evaluate } from '../modules/survey.js';
@@ -57,8 +57,8 @@ function draw(el) {
     <div class="page-header">
       <div class="breadcrumb">Analizar${m ? ` · ${m.manifest.client || 'Cliente'}` : ''}</div>
       <h1 class="h-productive-05">Documento as-built</h1>
-      <p>Genera el documento de entrega en Word (.docx) con el inventario y el estado del clúster del bundle cargado, el plan de red, el cuestionario de sitio y el sizing. Sin bundle, genera el documento de diseño. Se crea en tu navegador; ningún dato sale del equipo.</p>
-      <div class="actions"><button class="btn" id="gen">Generar Word ${icon('download')}</button></div>
+      <p>Genera el documento de entrega en HTML con el inventario y el estado del clúster del bundle cargado, el plan de red, el cuestionario de sitio y el sizing. Sin bundle, genera el documento de diseño. Es un único fichero que se abre en cualquier navegador y se imprime a PDF en A4 con cabecera, pie y número de página. Se crea en tu navegador; ningún dato sale del equipo.</p>
+      <div class="actions"><button class="btn" id="gen">Descargar HTML ${icon('download')}</button><button class="btn secondary" id="view">Ver en otra pestaña ${icon('doc')}</button></div>
     </div>
     ${!m ? html`<div class="notification info">${icon('info')}<div>No hay ningún bundle cargado: el documento será de <b>diseño</b> (cuestionario, plan de red y sizing). <a href="#/load">Carga un bundle</a> para el as-built.</div></div>` : ''}
     ${m && !state.results.health ? html`<div class="notification warning">${icon('warn')}<div>No se ha ejecutado el health check: el documento no tendrá la sección de estado en la entrega. <a href="#/health">Ejecútalo</a> antes de generar.</div></div>` : ''}
@@ -97,12 +97,13 @@ function draw(el) {
     save();
     if (t.hasAttribute('data-redraw')) draw(el);
   };
-  $('#gen').onclick = () => {
+  const make = () => {
     const s = sources();
     const include = new Set(parts(s).filter((p) => p.available && !o.exclude.includes(p.id)).map((p) => p.id));
-    const d = buildDoc(s, { ...o, include, kind: o.kind === 'asbuilt' && s.m ? 'asbuilt' : 'design' });
+    const kind = o.kind === 'asbuilt' && s.m ? 'asbuilt' : 'design';
     const client = (o.client || s.m?.manifest?.client || s.survey?.answers?.client || 'cliente').replace(/[^\w-]+/g, '_');
-    download(`${o.kind === 'asbuilt' ? 'as-built' : 'diseno'}-fusion-${client}-${new Date().toISOString().slice(0, 10)}.docx`, docx(d));
-    toast('Documento generado');
+    return { name: `${kind === 'asbuilt' ? 'as-built' : 'diseno'}-fusion-${client}-${new Date().toISOString().slice(0, 10)}.html`, html: htmlDoc(buildDoc(s, { ...o, include, kind })) };
   };
+  $('#gen').onclick = () => { const d = make(); download(d.name, d.html, 'text/html'); toast('Documento generado'); };
+  $('#view').onclick = () => { const d = make(); const u = URL.createObjectURL(new Blob([d.html], { type: 'text/html' })); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000); };
 }

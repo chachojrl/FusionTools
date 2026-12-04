@@ -8,7 +8,9 @@ export function stepsHtml(steps) {
     ${steps.map((s) => html`<div class="rem-step ${s.kind}">
       <div class="rem-title">${s.kind === 'fix'
         ? html`<span class="tag sm red">${icon('warn', 12)} Corrección · modifica el clúster</span>`
-        : html`<span class="tag sm blue">${icon('search', 12)} Diagnóstico · solo lectura</span>`} ${s.title}</div>
+        : s.kind === 'write'
+          ? html`<span class="tag sm purple">${icon('download', 12)} Recogida · pod temporal y disco local</span>`
+          : html`<span class="tag sm blue">${icon('search', 12)} Diagnóstico · solo lectura</span>`} ${s.title}</div>
       ${s.note ? html`<div class="rem-note">${s.note}</div>` : ''}
       ${s.cmds.map((c) => html`<div class="cmd"><pre>${c}</pre><button class="cmd-copy" type="button" title="Copiar" aria-label="Copiar comando">${icon('copy', 14)}</button></div>`)}
     </div>`)}

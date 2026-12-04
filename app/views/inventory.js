@@ -15,8 +15,8 @@ export async function render(el) {
     <div class="page-header">
       <div class="breadcrumb">Analizar · ${state.model.manifest.client || 'Cliente'}</div>
       <h1 class="h-productive-05">Inventario del clúster</h1>
-      <p>Resumen as-built del clúster. Genera el documento de entrega en Word, exporta a HTML o imprímelo a PDF.</p>
-      <div class="actions"><a class="btn" href="#/asbuilt">Documento Word ${icon('doc')}</a><button class="btn secondary" id="exp">Exportar HTML ${icon('download')}</button><button class="btn ghost" id="prn">Imprimir / PDF ${icon('report')}</button></div>
+      <p>Resumen as-built del clúster. Genera el documento de entrega, exporta a HTML o imprímelo a PDF.</p>
+      <div class="actions"><a class="btn" href="#/asbuilt">Documento as-built ${icon('doc')}</a><button class="btn secondary" id="exp">Exportar HTML ${icon('download')}</button><button class="btn ghost" id="prn">Imprimir / PDF ${icon('report')}</button></div>
     </div>
     ${S.map((s) => html`<div class="section"><h2>${s.title}</h2>
       ${s.kv ? html`<div class="tile"><dl class="kv">${s.kv.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl></div>` : ''}

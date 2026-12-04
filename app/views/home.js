@@ -13,9 +13,10 @@ const MODULES = [
   { path: '/health', icon: 'heart', title: 'Health check', text: 'Estado de operadores, pods, PVCs, CRs de Fusion, Ceph/Scale, capacidad, backups y eventos.' },
   { path: '/logs', icon: 'logs', title: 'Analizador de logs', text: 'Firmas de problemas conocidos, agrupación de errores, línea de tiempo, picos y correlación. Acepta must-gather.' },
   { path: '/inventory', icon: 'inventory', title: 'Inventario', text: 'Resumen as-built del clúster: topología, nodos, operadores, almacenamiento y servicios de Fusion.' },
-  { path: '/asbuilt', icon: 'doc', title: 'Documento as-built', text: 'Documento de entrega en Word con inventario, red, servicios de Fusion, estado en la entrega y contactos. Sin bundle, documento de diseño.' },
+  { path: '/asbuilt', icon: 'doc', title: 'Documento as-built', text: 'Documento de entrega en HTML (imprimible a PDF) con inventario, red, servicios de Fusion, estado en la entrega y contactos. Sin bundle, documento de diseño.' },
   { path: '/compare', icon: 'compare', title: 'Comparar bundles', text: 'Diferencias entre dos bundles (antes y después de un cambio): versiones, nodos, operadores, almacenamiento y hallazgos del health check que aparecen o se resuelven.' },
   { path: '/upgrade', icon: 'upgrade', title: 'Preparar actualización', text: 'Ruta y compatibilidad con OpenShift según la matriz, bloqueos del clúster y pasos de la actualización de Fusion con sus comandos.' },
+  { path: '/support', icon: 'support', title: 'Paquete para soporte IBM', text: 'Texto del caso con severidad y entorno, hallazgos, comandos de must-gather y bundle limpio de tokens, contraseñas y certificados en un .tar.gz.' },
   { path: '/clients', icon: 'users', title: 'Clientes', text: 'Ficha por cliente (VPN, bastión, contactos) e historial de análisis para comparar en el tiempo.' },
 ];
 
