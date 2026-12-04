@@ -3,11 +3,12 @@ import { state, loadStatic, onChange } from './state.js';
 import { icon, $, esc } from './ui/dom.js';
 import { store } from './core/store.js';
 
-export const VERSION = '1.3.0';
+export const VERSION = '1.4.0';
 
 const NAV = [
   { group: null, items: [{ path: '/', label: 'Inicio', icon: 'home' }] },
   { group: 'Planificar', items: [
+    { path: '/sizing', label: 'Sizing', icon: 'inventory' },
     { path: '/netplan', label: 'Red HCI', icon: 'network' },
   ] },
   { group: 'Recoger datos', items: [
@@ -38,6 +39,7 @@ function badge(r) {
 
 const ROUTES = {
   '/': () => import('./views/home.js'),
+  '/sizing': () => import('./views/sizing.js'),
   '/netplan': () => import('./views/netplan.js'),
   '/collector': () => import('./views/collector.js'),
   '/load': () => import('./views/load.js'),

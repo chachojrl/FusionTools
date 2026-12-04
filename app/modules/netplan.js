@@ -64,7 +64,7 @@ function allocator(c, startIp, used) {
 }
 
 /** Calcula el plan completo (no modifica la entrada). */
-export function compute(plan) {
+export function compute(plan, net = null) {
   const checks = [];
   const add = (status, title, detail = '') => checks.push({ status, title, detail });
   const fqdnBase = `${plan.cluster}.${plan.domain}`.replace(/\.$/, '');
@@ -179,9 +179,22 @@ export function compute(plan) {
   else if (dns.some((d) => !isIp(d))) add('fail', 'Servidores DNS', 'Deben ser IPs.');
   else add(dns.length < 2 ? 'warn' : 'ok', 'Servidores DNS', dns.length < 2 ? 'Solo hay uno: recomendable un segundo servidor.' : dns.join(', '));
   if (!ntp.length) add('fail', 'Servidores NTP', 'Indica al menos un servidor NTP: Ceph/Scale y los backups S3 fallan con desfases de reloj.');
+  else if (/nunca 2/i.test(net?.ntp_servers_note || '')) { if (ntp.length !== 2) add('ok', 'Servidores NTP', `${ntp.join(', ')} (HCI: ${net.ntp_servers_note})`); }
   else add(ntp.length < 2 ? 'warn' : 'ok', 'Servidores NTP', ntp.length < 2 ? 'Solo hay uno: recomendable dos o más.' : ntp.join(', '));
   if (+m.mtu !== 1500 && +m.mtu !== 9000) add('warn', 'MTU', `MTU ${m.mtu}: lo habitual es 1500 o 9000 (jumbo). Confírmalo con el equipo de red.`);
   if (+m.mtu === 9000) add('info', 'MTU 9000', 'Toda la ruta del cliente (puertos, port-channel y SVI/gateway) debe admitir jumbo frames (normalmente 9216 en el switch).');
+
+  // ---- reglas de red de HCI documentadas en la matriz para la versión elegida
+  if (net) {
+    const reserved = (net.vlans_reserved || []).map((x) => String(x).split('-').map(Number));
+    const hit = vlans.filter((v) => reserved.some(([a, b]) => +v >= a && +v <= (b || a)));
+    if (hit.length) add('fail', 'VLAN reservada por HCI', `La VLAN ${[...new Set(hit)].join(', ')} está reservada (${net.vlans_reserved.join(', ')}).`);
+    else if (reserved.length) add('ok', 'VLANs reservadas por HCI', `Ninguna VLAN del plan está en los rangos reservados (${net.vlans_reserved.join(', ')}).`);
+    if (/nunca 2/i.test(net.ntp_servers_note || '') && ntp.length === 2) add('fail', 'Número de servidores NTP', `HCI: ${net.ntp_servers_note}.`);
+    if (net.vlans_required?.length) add('info', 'VLANs que pide HCI', net.vlans_required.join(' · '));
+    if (net.dns_notes) add('info', 'DNS en HCI', net.dns_notes);
+    if (net.dns_records?.some((d) => /bootstrap|servicenode/.test(d))) add('info', 'Registros DNS adicionales', `La guía de esta versión menciona también: ${net.dns_records.filter((d) => /bootstrap|servicenode/.test(d)).join(', ')}. Añádelos con las IPs que indique la guía.`);
+  }
 
   // ---- registros DNS
   const records = [
@@ -194,7 +207,7 @@ export function compute(plan) {
   ].filter((r) => r.value);
 
   const noProxy = [mc?.cidr, plan.clusterNet, plan.serviceNet, `.${fqdnBase}`, '.svc', '.cluster.local', 'localhost', '127.0.0.1', bc?.cidr].filter(Boolean).join(',');
-  return { plan, fqdnBase, mc, bc, apiVip, ingressVip, rows, bmcRows, records, checks, dns, ntp, noProxy };
+  return { plan, net, fqdnBase, mc, bc, apiVip, ingressVip, rows, bmcRows, records, checks, dns, ntp, noProxy };
 }
 
 // ================================================================ salidas de texto
@@ -296,6 +309,7 @@ export function switchChecklist(r) {
   it('ntp', 'Servicios', `NTP ${r.ntp.join(', ') || '(definir)'} accesible por UDP 123 desde la VLAN de OpenShift.`);
   it('ips', 'Servicios', 'IPs del plan reservadas en el IPAM del cliente y sin uso (el script de verificación lo comprueba con ping).');
   it('fw-out', 'Firewall', p.registry ? `Salida HTTPS (443) hacia el registry espejo ${p.registry}.` : `Salida HTTPS (443)${p.proxy ? ` vía proxy ${p.proxy}` : ''} hacia los registries de IBM y Red Hat (ver lista de destinos).`);
+  (r.net?.ports_firewall || []).forEach((t, i) => it(`fw-doc-${i}`, 'Firewall (guía HCI)', t));
   it('fw-in', 'Firewall', `Entrada desde las redes de administración y usuarios: 6443/TCP (API ${r.apiVip}) y 80,443/TCP (aplicaciones ${r.ingressVip}).`);
   if (p.proxy) it('noproxy', 'Proxy', `noProxy incluye: ${r.noProxy}`);
   return items;

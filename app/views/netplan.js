@@ -3,6 +3,7 @@ import { state } from '../state.js';
 import { html, icon, $, $$, statusEl, download, modal } from '../ui/dom.js';
 import { bindSteps } from '../ui/steps.js';
 import { store, uid } from '../core/store.js';
+import { versions as mxVersions, spec } from '../core/matrix.js';
 import { xlsx, csv } from '../core/xlsx.js';
 import { ROLES, newPlan, generateNodes, compute, bindZone, windowsDns, verifyScript, switchChecklist, installSummary, sheets, EGRESS } from '../modules/netplan.js';
 
@@ -32,7 +33,9 @@ export async function render(el) {
   const plans = (await store.all('plans').catch(() => [])).sort((a, b) => b.updated - a.updated);
   const active = await store.get('settings', 'activePlan').catch(() => null);
   const mine = plans.filter((p) => !state.clientId || p.clientId === state.clientId || !p.clientId);
-  plan = plans.find((p) => p.id === (plan?.id || active?.value)) || mine[0] || null;
+  const open = sessionStorage.getItem('fdt-open-plan'); sessionStorage.removeItem('fdt-open-plan');
+  plan = plans.find((p) => p.id === (open || plan?.id || active?.value)) || mine[0] || null;
+  if (plan && !plan.version) plan.version = state.settings.target;
 
   el.innerHTML = html`
     <div class="page-header">
@@ -72,7 +75,7 @@ function drawForm(el) {
       <div class="tile"><div class="h-productive-02" style="margin-bottom:12px">Clúster</div>
         <div class="form-row">${F('name', 'Nombre del plan', { flex: '1 1 100%' })}</div>
         <div class="form-row">${F('cluster', 'Nombre del clúster', { ph: 'fusion' })}${F('domain', 'Dominio base', { ph: 'cliente.com' })}</div>
-        <div class="form-row">${F('hostTpl', 'Plantilla de hostname', { help: '{role} {rack} {ru}. Valídalo con la guía de HCI de la versión.' })}</div>
+        <div class="form-row">${F('version', 'Versión de Fusion', { select: mxVersions(state.matrix).map((v) => [v, v]), flex: '0 1 140px' })}${F('hostTpl', 'Plantilla de hostname', { help: '{role} {rack} {ru}. Valídalo con la guía de HCI de la versión.' })}</div>
       </div>
       <div class="tile"><div class="h-productive-02" style="margin-bottom:12px">Red de OpenShift (VLAN del cliente)</div>
         <div class="form-row">${F('machine.cidr', 'CIDR', { ph: '10.10.10.0/24' })}${F('machine.gw', 'Gateway', { ph: '10.10.10.1' })}</div>
@@ -139,7 +142,7 @@ function drawForm(el) {
 const code = (txt) => html`<div class="cmd"><pre style="max-height:480px;overflow:auto">${txt}</pre><button class="cmd-copy" type="button" title="Copiar" aria-label="Copiar">${icon('copy', 14)}</button></div>`;
 
 function drawOut() {
-  const r = compute(plan);
+  const r = compute(plan, spec(state.matrix, plan.version, 'hci').network);
   const nf = r.checks.filter((c) => c.status === 'fail').length, nw = r.checks.filter((c) => c.status === 'warn').length;
   const items = switchChecklist(r);
   const done = items.filter((c) => plan.checks[c.id]).length;
