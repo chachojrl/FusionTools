@@ -108,14 +108,14 @@ export function phases(i) {
     S('pre-survey', 'diag', 'Cuestionario de sitio sin bloqueantes y con las obligatorias respondidas', [], 'Pestaña Alertas del cuestionario.'),
     hci ? S('pre-net', 'diag', 'Plan de red HCI validado y entregado al equipo de red; registros DNS creados', [], 'Ejecuta el script de verificación del planificador de red desde la red del cliente.') : S('pre-pf', 'diag', 'Preflight del clúster sin fallos', ['bash collector.sh   # luego carga el bundle y revisa Preflight']),
     S('pre-keys', 'diag', 'Pull secret de Red Hat y entitlement key de IBM disponibles', ['# La entitlement key se guarda solo en una variable de entorno de la sesión, nunca en ficheros del repositorio:', 'read -rs IBM_ENTITLEMENT_KEY && export IBM_ENTITLEMENT_KEY']),
-    S('pre-ent', 'diag', 'La entitlement key funciona contra cp.icr.io', ['podman login cp.icr.io -u cp -p "$IBM_ENTITLEMENT_KEY"'], air ? 'Desde el bastión con internet que hará el mirror.' : ''),
+    S('pre-ent', 'diag', 'La entitlement key funciona contra cp.icr.io', ['printf \'%s\' "$IBM_ENTITLEMENT_KEY" | podman login cp.icr.io -u cp --password-stdin'], air ? 'Desde el bastión con internet que hará el mirror.' : ''),
     i.internet === 'proxy' ? S('pre-proxy', 'diag', 'Salida por el proxy hacia los registries', [`curl -sS -o /dev/null -w '%{http_code}\\n' -x ${q(i.proxy || 'http://<proxy>:<puerto>')} https://cp.icr.io/v2/`, `curl -sS -o /dev/null -w '%{http_code}\\n' -x ${q(i.proxy || 'http://<proxy>:<puerto>')} https://registry.redhat.io/v2/`], 'Un 401 es correcto (responde y pide credenciales); un error de conexión o de certificado no.') : null,
     i.internet === 'direct' ? S('pre-egress', 'diag', 'Salida directa hacia los registries', ["curl -sS -o /dev/null -w '%{http_code}\\n' https://cp.icr.io/v2/", "curl -sS -o /dev/null -w '%{http_code}\\n' https://registry.redhat.io/v2/"], 'Un 401 es correcto.') : null,
   ].filter(Boolean) });
 
   if (air) P.push({ id: 'mirror', title: 'Air-gapped: réplica de imágenes', steps: [
     S('m-tools', 'diag', 'oc y oc-mirror v2 instalados en el bastión (misma versión menor que OpenShift)', ['oc version --client', 'oc mirror --v2 --help | head -5']),
-    S('m-auth', 'diag', 'Credenciales para los registries de origen y destino', ['mkdir -p "${XDG_RUNTIME_DIR}/containers"', '# Copia ahí el pull secret de Red Hat como auth.json y añade IBM y el registry espejo:', 'cp pull-secret.json "${XDG_RUNTIME_DIR}/containers/auth.json"', 'podman login cp.icr.io -u cp -p "$IBM_ENTITLEMENT_KEY"', `podman login ${R}${i.regUser ? ` -u ${i.regUser}` : ''}`]),
+    S('m-auth', 'diag', 'Credenciales para los registries de origen y destino', ['mkdir -p "${XDG_RUNTIME_DIR}/containers"', '# Copia ahí el pull secret de Red Hat como auth.json y añade IBM y el registry espejo:', 'cp pull-secret.json "${XDG_RUNTIME_DIR}/containers/auth.json"', 'printf \'%s\' "$IBM_ENTITLEMENT_KEY" | podman login cp.icr.io -u cp --password-stdin', `podman login ${R}${i.regUser ? ` -u ${i.regUser}` : ''}`]),
     S('m-ca', 'host', 'El bastión confía en la CA del registry espejo', [`sudo mkdir -p /etc/containers/certs.d/${R}`, `sudo cp /ruta/ca-registry.crt /etc/containers/certs.d/${R}/ca.crt`, `curl -sS -o /dev/null -w '%{http_code}\\n' --cacert /ruta/ca-registry.crt https://${R}/v2/`],
       i.hasCA ? 'Sin esto, la carga al registry falla con "x509: certificate signed by unknown authority". Hazlo en cada bastión que hable con el registry.' : 'Solo si el registry usa un certificado de una CA interna. Un 401 o 200 en el curl indica que el certificado es de confianza.'),
     S('m-isc', 'diag', 'Guarda el ImageSetConfiguration como imageset-config.yaml y revisa los paquetes', [], 'Está en el anexo de este runbook y en la pestaña Air-gapped.'),
@@ -127,6 +127,7 @@ export function phases(i) {
         S('m-d2m', 'write', 'Carga del disco al registry (lado desconectado)', [`oc mirror -c imageset-config.yaml --from file://${i.workdir} docker://${R} --v2`])]),
     S('m-check', 'diag', 'Las imágenes están en el registry espejo', [
       `skopeo inspect --no-tags docker://${R}/${mirrorPath(i.catalogImage)} | jq -r '.Digest'`,
+      ...(list(i.rhPackages).length && ocpMinor(i.ocpVersion) ? [`skopeo inspect --no-tags docker://${R}/redhat/redhat-operator-index:v${ocpMinor(i.ocpVersion)} | jq -r '.Digest'`] : []),
       ...list(i.extraImages).map((x) => `skopeo inspect --no-tags docker://${R}/${mirrorPath(x)} | jq -r '.Digest'`),
       ...(i.mirrorOcp ? [`skopeo list-tags docker://${R}/openshift/release-images | jq -r '.Tags[]' | head`] : []),
     ], 'Cada comando debe devolver un digest sha256.'),
@@ -198,6 +199,7 @@ export function warnings(i, matrix = null) {
   if (sp?.ocp?.length && m && !sp.ocp.includes(m)) w.push(`OpenShift ${m} no figura entre las versiones soportadas por Fusion ${i.version} ${i.deployment.toUpperCase()} en la matriz (${sp.ocp.join(', ')}).`);
   if (isAir(i) && i.mirrorOcp) for (const [k, l] of [['ocpMin', 'mínima'], ['ocpMax', 'máxima']]) if (i[k] && !FULL.test(i[k])) w.push(`Versión ${l} de OpenShift "${i[k]}": oc-mirror necesita la versión completa (4.X.Z), por ejemplo ${i[k]}.0 o la última z publicada.`);
   if (isAir(i) && i.mirrorOcp && m && ((i.ocpMin && ocpMinor(i.ocpMin) !== m) || (i.ocpMax && ocpMinor(i.ocpMax) !== m))) w.push(`Las versiones a replicar no son de OpenShift ${m}: revisa el canal stable-${m}.`);
+  if (isAir(i) && i.mirrorOcp && FULL.test(i.ocpMin || '') && i.ocpMin === i.ocpMax) w.push(`Versión mínima y máxima iguales (${i.ocpMin}): solo se replica esa release. Confirma que es la z que vas a instalar (la guía de HCI o el canal stable-${ocpMinor(i.ocpMin)} indican la recomendada); para pasar después a otra z tendrás que replicar de nuevo.`);
   if (isAir(i) && /:latest$/.test(i.catalogImage)) w.push('El catálogo usa la etiqueta latest: en air-gapped es mejor una etiqueta fija para que la réplica sea reproducible.');
   if (i.deployment === 'sds' && !i.channel) w.push('Sin canal de suscripción: el YAML lleva <CANAL>. Consúltalo con el primer paso de "Instalar el operador".');
   if (isAir(i) && !i.registry) w.push('Air-gapped sin registry espejo: indica host y puerto.');
