@@ -13,6 +13,7 @@ const MODULES = [
   { path: '/health', icon: 'heart', title: 'Health check', text: 'Estado de operadores, pods, PVCs, CRs de Fusion, Ceph/Scale, capacidad, backups y eventos.' },
   { path: '/logs', icon: 'logs', title: 'Analizador de logs', text: 'Firmas de problemas conocidos, agrupación de errores, línea de tiempo, picos y correlación. Acepta must-gather.' },
   { path: '/inventory', icon: 'inventory', title: 'Inventario', text: 'Resumen as-built del clúster: topología, nodos, operadores, almacenamiento y servicios de Fusion.' },
+  { path: '/asbuilt', icon: 'doc', title: 'Documento as-built', text: 'Documento de entrega en Word con inventario, red, servicios de Fusion, estado en la entrega y contactos. Sin bundle, documento de diseño.' },
   { path: '/clients', icon: 'users', title: 'Clientes', text: 'Ficha por cliente (VPN, bastión, contactos) e historial de análisis para comparar en el tiempo.' },
 ];
 
