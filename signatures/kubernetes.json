@@ -1,0 +1,425 @@
+{
+  "name": "Kubernetes / OpenShift",
+  "description": "Patrones genéricos de Kubernetes y OpenShift",
+  "signatures": [
+    {
+      "id": "K8S-OOM-001",
+      "component": "kubernetes",
+      "severity": "high",
+      "any_level": true,
+      "pattern": "OOMKill(ed|ing)|Out of memory: Kill(ed)? process|memory cgroup out of memory",
+      "title": "Contenedor terminado por falta de memoria (OOMKilled)",
+      "cause": [
+        "Límite de memoria del contenedor demasiado bajo",
+        "Fuga de memoria o pico de carga"
+      ],
+      "fix": "Revisar 'oc describe pod' (Last State: OOMKilled) y aumentar resources.limits.memory, o revisar el sizing del nodo.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Memoria y límites del pod",
+          "cmds": [
+            "oc get pod {pod} -n {ns} -o jsonpath='{range .spec.containers[*]}{.name}: {.resources}{\"\\n\"}{end}'",
+            "oc logs {pod} -n {ns} --all-containers --previous --tail=50",
+            "oc adm top pod {pod} -n {ns}"
+          ],
+          "note": "En pods gestionados por operadores de IBM, ajusta recursos en la CR del servicio, no en el Deployment."
+        }
+      ]
+    },
+    {
+      "id": "K8S-CRASH-001",
+      "component": "kubernetes",
+      "severity": "high",
+      "pattern": "CrashLoopBackOff|Back-off restarting failed container",
+      "title": "Contenedor en CrashLoopBackOff",
+      "cause": [
+        "El proceso del contenedor termina al arrancar",
+        "Configuración, secret o dependencia ausente"
+      ],
+      "fix": "Ver 'oc logs --previous' del contenedor para conocer el error de arranque.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Por qué se cae el contenedor",
+          "cmds": [
+            "oc logs {pod} -n {ns} --all-containers --previous --tail=100",
+            "oc describe pod {pod} -n {ns} | grep -A6 \"Last State\""
+          ]
+        }
+      ]
+    },
+    {
+      "id": "K8S-PULL-001",
+      "component": "kubernetes",
+      "severity": "high",
+      "pattern": "ImagePullBackOff|ErrImagePull|Failed to pull image \"(?<image>[^\"]+)\"|manifest unknown",
+      "title": "Fallo al descargar imágenes",
+      "cause": [
+        "Pull secret sin la entitlement key (cp.icr.io)",
+        "Mirror incompleto en entorno air-gapped",
+        "Proxy bloqueando el registry"
+      ],
+      "fix": "Comprobar el pull secret global, el IDMS/ICSP y la conectividad hacia el registry. En air-gapped, re-ejecutar oc-mirror con los catálogos de Fusion.",
+      "related": [
+        "PF-REG-001",
+        "PF-REG-002"
+      ],
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Fallo de descarga de imagen",
+          "cmds": [
+            "oc get events -n {ns} --field-selector involvedObject.name={pod} | grep -i pull",
+            "oc get imagedigestmirrorset,imagecontentsourcepolicy",
+            "oc debug node/<nodo> -- chroot /host podman pull --authfile /var/lib/kubelet/config.json {image}"
+          ],
+          "note": "La última prueba descarga la imagen desde el nodo con las mismas credenciales que el kubelet."
+        }
+      ]
+    },
+    {
+      "id": "K8S-PULL-002",
+      "component": "kubernetes",
+      "severity": "high",
+      "pattern": "(unauthorized|authentication required|denied: requested access).{0,80}(icr\\.io|registry)|(icr\\.io|registry).{0,80}(unauthorized|401)",
+      "title": "Registry rechaza las credenciales",
+      "cause": [
+        "Entitlement key caducada o incorrecta",
+        "Pull secret mal formado"
+      ],
+      "fix": "Regenerar la entitlement key en My IBM y actualizar el pull secret global.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Credenciales del registry",
+          "cmds": [
+            "oc get secret/pull-secret -n openshift-config --template='{{index .data \".dockerconfigjson\" | base64decode}}' | grep -o '\"[a-z0-9.-]*icr.io\"'"
+          ]
+        },
+        {
+          "kind": "fix",
+          "title": "Renovar la entitlement key de IBM",
+          "cmds": [
+            "oc get secret/pull-secret -n openshift-config --template='{{index .data \".dockerconfigjson\" | base64decode}}' > pull-secret.json\noc registry login --registry=\"cp.icr.io\" --auth-basic=\"cp:<ENTITLEMENT_KEY>\" --to=pull-secret.json\noc set data secret/pull-secret -n openshift-config --from-file=.dockerconfigjson=pull-secret.json\nrm -f pull-secret.json"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "K8S-MOUNT-001",
+      "component": "kubernetes",
+      "severity": "high",
+      "pattern": "MountVolume\\.(SetUp|MountDevice) failed for volume \"(?<pv>[^\"]+)\"|FailedMount|Unable to attach or mount volumes",
+      "title": "Fallo al montar volúmenes",
+      "cause": [
+        "Driver CSI no disponible en el nodo",
+        "Volumen en uso en otro nodo",
+        "Backend de almacenamiento degradado"
+      ],
+      "fix": "Revisar los pods del driver CSI en el nodo afectado y el estado del almacenamiento.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Fallo de montaje",
+          "cmds": [
+            "oc get events -n {ns} --field-selector involvedObject.name={pod}",
+            "oc get pv {pv} -o jsonpath='{.spec.csi.driver} {.status.phase}{\"\\n\"}'",
+            "oc get volumeattachment | grep {pv}"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "K8S-ATTACH-001",
+      "component": "kubernetes",
+      "severity": "high",
+      "pattern": "Multi-Attach error for volume \"(?<pv>[^\"]+)\"|FailedAttachVolume|AttachVolume\\.Attach failed",
+      "title": "Volumen bloqueado por otro nodo (Multi-Attach)",
+      "cause": [
+        "Un pod anterior en otro nodo no liberó el volumen RWO",
+        "Nodo caído sin desconectar el volumen"
+      ],
+      "fix": "Identificar el VolumeAttachment del PV y el nodo que lo retiene; si el nodo está caído, seguir el procedimiento de fencing/force detach.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Quién tiene el volumen",
+          "cmds": [
+            "oc get volumeattachment | grep {pv}",
+            "oc get pods -A -o wide | grep -E \"<pvc>\""
+          ],
+          "note": "Suele pasar cuando un pod se mueve de nodo y el anterior no liberó el volumen (nodo caído)."
+        },
+        {
+          "kind": "fix",
+          "title": "Liberar el attachment del nodo caído",
+          "cmds": [
+            "oc delete volumeattachment <nombre-del-volumeattachment>"
+          ],
+          "note": "Solo si el nodo antiguo está realmente apagado o fuera de servicio: si sigue escribiendo, hay riesgo de corrupción."
+        }
+      ]
+    },
+    {
+      "id": "K8S-SCHED-001",
+      "component": "kubernetes",
+      "severity": "medium",
+      "pattern": "FailedScheduling|\\d+/\\d+ nodes are available|didn't match Pod's node affinity|Insufficient (?<resource>cpu|memory|ephemeral-storage)",
+      "title": "Pods que no se pueden planificar",
+      "cause": [
+        "Falta de CPU/memoria en los nodos",
+        "Taints o nodeSelector/afinidad que no encajan",
+        "PVC sin enlazar"
+      ],
+      "fix": "Revisar el mensaje completo del evento: indica cuántos nodos fallan y por qué.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Por qué no se planifica",
+          "cmds": [
+            "oc get events -n {ns} --field-selector reason=FailedScheduling --sort-by=.lastTimestamp | tail -10",
+            "oc describe nodes | grep -E \"^Name:|Taints:|cpu |memory \" | grep -v -E \"Allocatable|Capacity\""
+          ]
+        }
+      ]
+    },
+    {
+      "id": "K8S-EVICT-001",
+      "component": "kubernetes",
+      "severity": "high",
+      "pattern": "Evicted|The node was low on resource|DiskPressure|MemoryPressure|evicting pod",
+      "title": "Pods desalojados por presión de recursos",
+      "cause": [
+        "Disco del nodo (ephemeral / imágenes) casi lleno",
+        "Memoria del nodo agotada"
+      ],
+      "fix": "Liberar espacio en el nodo (imágenes, logs) o ajustar el sizing.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Presión en los nodos",
+          "cmds": [
+            "oc get nodes",
+            "oc adm top nodes",
+            "oc get pods -A --field-selector=status.phase=Failed | grep Evicted | head"
+          ]
+        },
+        {
+          "kind": "fix",
+          "title": "Limpiar pods desalojados",
+          "cmds": [
+            "oc delete pods -A --field-selector=status.phase=Failed"
+          ],
+          "note": "Solo borra pods ya terminados. Corrige antes la presión de recursos."
+        }
+      ]
+    },
+    {
+      "id": "K8S-PROBE-001",
+      "component": "kubernetes",
+      "severity": "medium",
+      "pattern": "(Liveness|Readiness|Startup) probe failed",
+      "title": "Fallos de sondas de salud (probes)",
+      "cause": [
+        "La aplicación tarda en responder",
+        "Dependencia caída"
+      ],
+      "fix": "Correlacionar con la línea de tiempo: si coincide con otros errores, la probe es síntoma, no causa.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Sondas que fallan",
+          "cmds": [
+            "oc describe pod {pod} -n {ns} | grep -E -A3 \"Liveness|Readiness|Startup\"",
+            "oc get events -n {ns} --field-selector involvedObject.name={pod},reason=Unhealthy | tail"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "K8S-NODE-001",
+      "component": "kubernetes",
+      "severity": "critical",
+      "any_level": true,
+      "pattern": "NodeNotReady|node .{0,60} (is|became) NotReady|Node .{0,60} status is now: NodeNotReady|kubelet stopped posting node status",
+      "title": "Nodo NotReady",
+      "cause": [
+        "Kubelet caído o sin red",
+        "Nodo reiniciado o sin recursos"
+      ],
+      "fix": "Revisar 'oc describe node' y el journal del kubelet en ese nodo. Correlacionar con quorum de almacenamiento.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Nodos NotReady",
+          "cmds": [
+            "oc get nodes",
+            "oc describe node <nodo> | sed -n \"/Conditions:/,/Addresses:/p\"",
+            "oc debug node/<nodo> -- chroot /host systemctl status kubelet crio --no-pager"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "K8S-WEBHOOK-001",
+      "component": "kubernetes",
+      "severity": "high",
+      "pattern": "failed calling webhook \"(?<webhook>[^\"]+)\"|Internal error occurred: failed calling webhook",
+      "title": "Fallo llamando a un webhook de admisión",
+      "cause": [
+        "El pod que sirve el webhook está caído",
+        "Certificado del webhook caducado"
+      ],
+      "fix": "Revisar el servicio del webhook indicado; un webhook caído puede bloquear la creación de recursos en todo el clúster.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Webhook que falla",
+          "cmds": [
+            "oc get validatingwebhookconfiguration,mutatingwebhookconfiguration | grep -i \"{webhook}\"",
+            "oc get validatingwebhookconfiguration,mutatingwebhookconfiguration -o jsonpath='{range .items[*]}{.metadata.name}{\": \"}{.webhooks[*].clientConfig.service.namespace}/{.webhooks[*].clientConfig.service.name}{\"\\n\"}{end}' | grep -i \"{webhook}\""
+          ],
+          "note": "Revisa que el servicio del webhook tenga pods Running y endpoints: oc get endpoints -n <ns> <servicio>."
+        }
+      ]
+    },
+    {
+      "id": "K8S-RBAC-001",
+      "component": "kubernetes",
+      "severity": "medium",
+      "pattern": "is forbidden: User \"(?<user>[^\"]+)\" cannot|forbidden: .{0,80}cannot (get|list|watch|create|update|patch|delete)",
+      "title": "Permisos insuficientes (RBAC)",
+      "cause": [
+        "ServiceAccount sin el Role/ClusterRole necesario",
+        "Instalación incompleta del operador"
+      ],
+      "fix": "Revisar el RBAC creado por el operador (CSV) y reinstalar/reconciliar si faltan permisos.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Permisos",
+          "cmds": [
+            "oc auth can-i --list --as={user} | head -30"
+          ],
+          "note": "Normalmente lo crea el operador: si falta un permiso, revisa que el CSV del operador esté en Succeeded antes de añadir roles a mano."
+        }
+      ]
+    },
+    {
+      "id": "K8S-QUOTA-001",
+      "component": "kubernetes",
+      "severity": "medium",
+      "pattern": "exceeded quota|forbidden: exceeded quota|LimitRange",
+      "title": "Cuota del namespace excedida",
+      "fix": "Revisar ResourceQuota/LimitRange del namespace.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Cuotas del namespace",
+          "cmds": [
+            "oc get resourcequota,limitrange -n {ns}",
+            "oc describe resourcequota -n {ns}"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "K8S-LEADER-001",
+      "component": "kubernetes",
+      "severity": "medium",
+      "pattern": "leaderelection lost|failed to renew lease|lost lease|leader election lost",
+      "title": "Pérdida de liderazgo (leader election)",
+      "cause": [
+        "Latencia alta hacia la API / etcd",
+        "Pod sin CPU suficiente"
+      ],
+      "fix": "Suele ser síntoma de lentitud de la API o etcd. Ver hallazgos de etcd/API en la misma franja.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Carga de la API y del pod",
+          "cmds": [
+            "oc adm top pod {pod} -n {ns}",
+            "oc get --raw /readyz?verbose | tail -5"
+          ]
+        },
+        {
+          "kind": "diag",
+          "title": "Logs y estado del pod donde aparece",
+          "cmds": [
+            "oc describe pod {pod} -n {ns} | tail -30",
+            "oc logs {pod} -n {ns} --all-containers --tail=200"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "OCP-ETCD-001",
+      "component": "openshift",
+      "severity": "high",
+      "pattern": "apply request took too long|slow fdatasync|etcdserver: (request timed out|leader changed|too many requests)|wal: sync duration",
+      "title": "etcd lento",
+      "cause": [
+        "Disco de los masters lento (fsync > 10 ms)",
+        "Saturación de CPU en masters"
+      ],
+      "fix": "Revisar la latencia de disco de los masters (etcd requiere almacenamiento rápido, idealmente NVMe/SSD).",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Rendimiento de etcd",
+          "cmds": [
+            "oc get pods -n openshift-etcd -l app=etcd",
+            "oc rsh -n openshift-etcd -c etcdctl <pod-etcd> etcdctl endpoint status -w table",
+            "oc rsh -n openshift-etcd -c etcdctl <pod-etcd> etcdctl check perf"
+          ],
+          "note": "etcd necesita discos rápidos (fdatasync p99 < 10 ms). En VMs, evita datastores compartidos saturados."
+        }
+      ]
+    },
+    {
+      "id": "OCP-API-001",
+      "component": "openshift",
+      "severity": "medium",
+      "pattern": "the server was unable to return a response in the time allotted|context deadline exceeded|Client\\.Timeout exceeded|the server is currently unable to handle the request",
+      "title": "Timeouts contra la API de Kubernetes",
+      "fix": "Correlacionar con etcd lento, API server reiniciándose o red saturada.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Salud de la API",
+          "cmds": [
+            "oc get co kube-apiserver",
+            "oc get --raw /readyz?verbose | tail -10",
+            "oc adm top pods -n openshift-kube-apiserver"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "OCP-OLM-001",
+      "component": "openshift",
+      "severity": "high",
+      "pattern": "InstallComponentFailed|install strategy failed|constraints not satisfiable|no operators found in channel|error using catalogsource",
+      "title": "OLM no puede instalar/actualizar un operador",
+      "cause": [
+        "Catálogo sin la versión pedida",
+        "Conflicto de dependencias",
+        "CatalogSource no READY"
+      ],
+      "fix": "Revisar Subscription, InstallPlan y el pod del catálogo en openshift-marketplace.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Estado de OLM y del operador",
+          "cmds": [
+            "oc get subscription,installplan,csv -n {ns}",
+            "oc describe subscription -n {ns} | sed -n \"/Conditions:/,$p\"",
+            "oc logs -n openshift-operator-lifecycle-manager deploy/catalog-operator --tail=50"
+          ]
+        }
+      ]
+    }
+  ]
+}

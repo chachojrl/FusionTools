@@ -1,0 +1,244 @@
+{
+  "name": "Ceph / Data Foundation",
+  "description": "Patrones genéricos de Ceph y Rook",
+  "signatures": [
+    {
+      "id": "CEPH-HEALTH-001",
+      "component": "ceph",
+      "severity": "critical",
+      "any_level": true,
+      "pattern": "HEALTH_ERR",
+      "title": "Ceph en HEALTH_ERR",
+      "fix": "Ejecutar 'ceph health detail' desde rook-ceph-tools para ver la causa concreta.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Detalle del error de Ceph",
+          "cmds": [
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools ceph status",
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools ceph health detail"
+          ],
+          "note": "Si no existe rook-ceph-tools: oc patch OCSInitialization ocsinit -n openshift-storage --type json --patch '[{\"op\":\"replace\",\"path\":\"/spec/enableCephTools\",\"value\":true}]'"
+        }
+      ]
+    },
+    {
+      "id": "CEPH-HEALTH-002",
+      "component": "ceph",
+      "severity": "medium",
+      "any_level": true,
+      "pattern": "HEALTH_WARN",
+      "title": "Ceph en HEALTH_WARN",
+      "fix": "Revisar 'ceph health detail'; muchas advertencias son transitorias tras reinicios.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Detalle del aviso de Ceph",
+          "cmds": [
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools ceph health detail"
+          ],
+          "note": "Si no existe rook-ceph-tools: oc patch OCSInitialization ocsinit -n openshift-storage --type json --patch '[{\"op\":\"replace\",\"path\":\"/spec/enableCephTools\",\"value\":true}]'"
+        }
+      ]
+    },
+    {
+      "id": "CEPH-OSD-001",
+      "component": "ceph",
+      "severity": "high",
+      "any_level": true,
+      "pattern": "osd\\.(?<osd>\\d+) (marked down|down|failed|is down)|OSD_DOWN|osds? down|\\d+ osds down",
+      "title": "OSD caído",
+      "cause": [
+        "Disco fallido",
+        "Pod OSD reiniciándose (OOM, CPU)",
+        "Nodo caído"
+      ],
+      "fix": "Identificar el OSD y su nodo; revisar el pod rook-ceph-osd-<id> y el disco.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "OSDs caídos",
+          "cmds": [
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools ceph osd tree",
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools ceph osd stat",
+            "oc get pods -n {cephns|openshift-storage} -l app=rook-ceph-osd -o wide",
+            "oc describe pod -n {cephns|openshift-storage} -l ceph-osd-id={osd} | tail -30",
+            "oc logs -n {cephns|openshift-storage} -l ceph-osd-id={osd} --tail=100"
+          ],
+          "note": "Si no existe rook-ceph-tools: oc patch OCSInitialization ocsinit -n openshift-storage --type json --patch '[{\"op\":\"replace\",\"path\":\"/spec/enableCephTools\",\"value\":true}]'"
+        },
+        {
+          "kind": "fix",
+          "title": "Reiniciar el pod del OSD",
+          "cmds": [
+            "oc delete pod -n {cephns|openshift-storage} -l ceph-osd-id={osd}"
+          ],
+          "note": "Solo si el disco está sano (revisa dmesg del nodo: oc debug node/<nodo> -- chroot /host dmesg | grep -i error). Si el disco ha fallado, sigue el procedimiento de reemplazo de dispositivo de ODF."
+        }
+      ]
+    },
+    {
+      "id": "CEPH-SLOW-001",
+      "component": "ceph",
+      "severity": "high",
+      "any_level": true,
+      "pattern": "slow ops|SLOW_OPS|slow requests|blocked for > ?\\d+",
+      "title": "Operaciones lentas en Ceph (slow ops)",
+      "fix": "Revisar latencia de los discos de los OSD y la red de clúster.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Operaciones lentas",
+          "cmds": [
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools ceph health detail",
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools ceph osd perf",
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools ceph osd df"
+          ],
+          "note": "Causas típicas: un disco lento (latencia alta en osd perf), red saturada o un OSD muy lleno."
+        }
+      ]
+    },
+    {
+      "id": "CEPH-PG-001",
+      "component": "ceph",
+      "severity": "high",
+      "any_level": true,
+      "pattern": "PG_DEGRADED|PG_AVAILABILITY|pgs? (degraded|stuck|inactive|incomplete|undersized|down)|Reduced data availability",
+      "title": "Placement Groups degradados o inactivos",
+      "fix": "Si son inactive/incomplete hay riesgo de I/O bloqueado: revisar OSDs caídos y 'ceph pg dump_stuck'.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Estado de los PGs",
+          "cmds": [
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools ceph pg stat",
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools ceph health detail",
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools ceph pg dump_stuck"
+          ],
+          "note": "Los PGs degradados suelen recuperarse solos al volver los OSD; vigila que la recuperación avance (ceph -s)."
+        }
+      ]
+    },
+    {
+      "id": "CEPH-FULL-001",
+      "component": "ceph",
+      "severity": "critical",
+      "any_level": true,
+      "pattern": "OSD_(NEAR)?FULL|POOL_(NEAR)?FULL|nearfull|backfillfull|full ratio|cluster is full",
+      "title": "Ceph cerca del límite de capacidad",
+      "fix": "Ampliar capacidad o liberar datos. Al llegar a full ratio Ceph bloquea las escrituras.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Uso de capacidad",
+          "cmds": [
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools ceph df",
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools ceph osd df"
+          ]
+        },
+        {
+          "kind": "fix",
+          "title": "Liberar espacio o ampliar",
+          "cmds": [
+            "# Ampliar capacidad: añadir dispositivos desde la consola (Data Foundation > Add capacity).",
+            "# Liberar: borrar PVCs/snapshots que no se usen (confirmar con el cliente)."
+          ],
+          "note": "No subas los ratios de full sin soporte de IBM: es una medida de emergencia."
+        }
+      ]
+    },
+    {
+      "id": "CEPH-MON-001",
+      "component": "ceph",
+      "severity": "critical",
+      "any_level": true,
+      "pattern": "MON_DOWN|\\bmon\\.\\w+ .{0,30}(is down|out of quorum)|\\bmons? (is |are )?down|lost monitor quorum",
+      "title": "Monitor de Ceph caído / sin quorum",
+      "fix": "Revisar los pods rook-ceph-mon y la red entre nodos.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Monitores",
+          "cmds": [
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools ceph mon stat",
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools ceph quorum_status -f json-pretty",
+            "oc get pods -n {cephns|openshift-storage} -l app=rook-ceph-mon -o wide"
+          ],
+          "note": "Si no existe rook-ceph-tools: oc patch OCSInitialization ocsinit -n openshift-storage --type json --patch '[{\"op\":\"replace\",\"path\":\"/spec/enableCephTools\",\"value\":true}]'"
+        }
+      ]
+    },
+    {
+      "id": "CEPH-CLOCK-001",
+      "component": "ceph",
+      "severity": "high",
+      "any_level": true,
+      "pattern": "MON_CLOCK_SKEW|clock skew detected",
+      "title": "Desfase horario entre monitores",
+      "fix": "Revisar NTP/chrony en los nodos.",
+      "related": [
+        "PF-NTP-001"
+      ],
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Hora de los nodos",
+          "cmds": [
+            "for n in $(oc get nodes -o name); do echo \"== $n\"; oc debug $n -- chroot /host chronyc tracking 2>/dev/null | grep -E \"System time|Leap\"; done"
+          ]
+        },
+        {
+          "kind": "diag",
+          "title": "Desfase según Ceph",
+          "cmds": [
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools ceph time-sync-status"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CEPH-CSI-001",
+      "component": "ceph",
+      "severity": "high",
+      "pattern": "(rbd|cephfs)\\.csi\\.ceph\\.com.{0,120}(failed|error)|rbd: map failed|rbd image .{0,60} is still being used",
+      "title": "Errores en el driver CSI de Ceph (RBD/CephFS)",
+      "fix": "Revisar los pods csi-rbdplugin / csi-cephfsplugin del nodo afectado.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Driver CSI de Ceph",
+          "cmds": [
+            "oc get pods -n {cephns|openshift-storage} | grep csi | grep -v Running",
+            "oc logs -n {cephns|openshift-storage} -l app=csi-rbdplugin-provisioner -c csi-provisioner --tail=50"
+          ]
+        },
+        {
+          "kind": "diag",
+          "title": "Logs y estado del pod donde aparece",
+          "cmds": [
+            "oc describe pod {pod} -n {ns} | tail -30",
+            "oc logs {pod} -n {ns} --all-containers --tail=200"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "NOOBAA-001",
+      "component": "noobaa",
+      "severity": "medium",
+      "pattern": "(BackingStore|BucketClass|NamespaceStore).{0,60}(Rejected|Failed|IO_ERRORS|AUTH_FAILED)|noobaa.{0,60}(ERROR|failed)",
+      "title": "Problemas en NooBaa (MCG)",
+      "fix": "Revisar el estado de los BackingStores y la conectividad al almacenamiento de objetos.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Estado de NooBaa",
+          "cmds": [
+            "oc get noobaa,backingstore,bucketclass -n {cephns|openshift-storage}",
+            "oc describe backingstore -n {cephns|openshift-storage} | sed -n \"/Status:/,$p\""
+          ]
+        }
+      ]
+    }
+  ]
+}

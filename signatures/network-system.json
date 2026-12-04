@@ -1,0 +1,252 @@
+{
+  "name": "Red, certificados y sistema",
+  "description": "Conectividad, TLS, DNS, disco y errores de sistema",
+  "signatures": [
+    {
+      "id": "NET-TLS-001",
+      "component": "red/tls",
+      "severity": "high",
+      "pattern": "x509: certificate (has expired|is not yet valid)|certificate expired|certificate has expired",
+      "title": "Certificado caducado o aún no válido",
+      "cause": [
+        "Certificado caducado",
+        "Desfase horario en un nodo (NTP)"
+      ],
+      "fix": "Comprobar fechas del certificado y la hora de los nodos. Si 'not yet valid', casi siempre es NTP.",
+      "related": [
+        "PF-NTP-001"
+      ],
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Certificados caducados",
+          "cmds": [
+            "oc get secrets -A -o json | jq -r '.items[] | select(.type==\"kubernetes.io/tls\") | \"\\(.metadata.namespace)/\\(.metadata.name)\"' | head -50",
+            "oc get csr | grep Pending"
+          ],
+          "note": "Si hay CSR pendientes (nodos que estuvieron apagados): oc get csr -o name | xargs oc adm certificate approve"
+        },
+        {
+          "kind": "fix",
+          "title": "Aprobar CSRs pendientes",
+          "cmds": [
+            "oc get csr -o go-template='{{range .items}}{{if not .status}}{{.metadata.name}}{{\"\\n\"}}{{end}}{{end}}' | xargs --no-run-if-empty oc adm certificate approve"
+          ],
+          "note": "Revisa antes que los CSR son de nodos del clúster (system:node:<nodo>)."
+        }
+      ]
+    },
+    {
+      "id": "NET-TLS-002",
+      "component": "red/tls",
+      "severity": "high",
+      "pattern": "x509: certificate signed by unknown authority|certificate verify failed|unable to get local issuer certificate|self[- ]signed certificate",
+      "title": "CA no reconocida (TLS)",
+      "cause": [
+        "Proxy con inspección TLS",
+        "Endpoint S3/registry con CA propia no añadida al trust bundle"
+      ],
+      "fix": "Añadir la CA del cliente al trustedCA del proxy del clúster o al recurso que conecta con el endpoint.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "CA de confianza",
+          "cmds": [
+            "oc get proxy cluster -o jsonpath='{.spec.trustedCA.name}{\"\\n\"}'",
+            "oc get configmap -n openshift-config user-ca-bundle 2>/dev/null | head -2"
+          ],
+          "note": "Para endpoints con CA propia (S3, registry): añadir la CA al proxy cluster (spec.trustedCA → configmap user-ca-bundle en openshift-config)."
+        }
+      ]
+    },
+    {
+      "id": "NET-TLS-003",
+      "component": "red/tls",
+      "severity": "medium",
+      "pattern": "TLS handshake timeout|tls: handshake failure|remote error: tls|x509: certificate is valid for .{0,120}, not",
+      "title": "Errores de handshake TLS",
+      "fix": "Revisar el nombre/SAN del certificado, el proxy y los firewalls intermedios.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Handshake TLS",
+          "cmds": [
+            "oc rsh -n {ns} {pod} openssl s_client -connect <host:puerto> -brief </dev/null"
+          ],
+          "note": "Suele indicar proxy que intercepta TLS, MTU o versiones de TLS incompatibles."
+        }
+      ]
+    },
+    {
+      "id": "NET-CONN-001",
+      "component": "red",
+      "severity": "medium",
+      "pattern": "connection refused|no route to host|connection reset by peer|i/o timeout|dial tcp (?<target>[^:]+:\\d+)",
+      "title": "Problemas de conectividad",
+      "cause": [
+        "Servicio destino caído",
+        "Firewall/NetworkPolicy",
+        "Problema de red entre nodos"
+      ],
+      "fix": "Ver el destino extraído (target) y comprobar si el servicio existe y responde.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Conectividad hacia el destino",
+          "cmds": [
+            "oc rsh -n {ns} {pod} curl -sv --max-time 5 {target} 2>&1 | tail -5",
+            "oc get networkpolicy -n {ns}"
+          ],
+          "note": "Revisa también firewalls externos y que el destino esté en noProxy si es interno."
+        }
+      ]
+    },
+    {
+      "id": "NET-DNS-001",
+      "component": "red/dns",
+      "severity": "medium",
+      "pattern": "no such host|server misbehaving|Temporary failure in name resolution|could not resolve host|lookup (?<host>[\\w.-]+).{0,40}(timeout|no such host)",
+      "title": "Fallos de resolución DNS",
+      "fix": "Revisar el operador de DNS y los resolvers upstream del cliente.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Resolución DNS",
+          "cmds": [
+            "oc get pods -n openshift-dns",
+            "oc rsh -n {ns} {pod} getent hosts <nombre>",
+            "oc get dns.operator default -o jsonpath='{.spec.servers}{\"\\n\"}'"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "NET-MTU-001",
+      "component": "red",
+      "severity": "high",
+      "pattern": "message too long|frag(mentation)? needed|packet too big|MTU (mismatch|exceeded)",
+      "title": "Posible problema de MTU",
+      "cause": [
+        "MTU distinto entre nodos/switches",
+        "Jumbo frames no configurados extremo a extremo"
+      ],
+      "fix": "Probar con ping -M do -s <MTU-28> entre nodos y alinear el MTU en toda la ruta.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "MTU real entre nodos",
+          "cmds": [
+            "oc debug node/<nodo-a> -- chroot /host ping -M do -s 1472 -c 3 <ip-nodo-b>",
+            "oc debug node/<nodo-a> -- chroot /host ping -M do -s 8972 -c 3 <ip-nodo-b>",
+            "oc get network.config cluster -o jsonpath='{.status.clusterNetworkMTU}{\"\\n\"}'"
+          ],
+          "note": "El primero prueba MTU 1500 y el segundo 9000. Si falla el que corresponde a la MTU configurada, algún equipo de red tiene una MTU menor."
+        }
+      ]
+    },
+    {
+      "id": "SYS-DISK-001",
+      "component": "sistema",
+      "severity": "critical",
+      "any_level": true,
+      "pattern": "No space left on device|ENOSPC|disk quota exceeded",
+      "title": "Sin espacio en disco",
+      "fix": "Identificar el sistema de ficheros lleno (nodo, PV o filesystem de almacenamiento) y liberar o ampliar.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Espacio en disco",
+          "cmds": [
+            "oc rsh -n {ns} {pod} df -h",
+            "oc debug node/<nodo> -- chroot /host df -h /var /var/lib/containers"
+          ]
+        },
+        {
+          "kind": "fix",
+          "title": "Liberar imágenes no usadas en el nodo",
+          "cmds": [
+            "oc debug node/<nodo> -- chroot /host crictl rmi --prune"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "SYS-RO-001",
+      "component": "sistema",
+      "severity": "critical",
+      "pattern": "Read-only file system|EROFS|remounting filesystem read-only",
+      "title": "Sistema de ficheros en solo lectura",
+      "cause": [
+        "Errores de I/O en el disco",
+        "Backend de almacenamiento perdido"
+      ],
+      "fix": "Revisar el journal del nodo (dmesg) por errores de I/O.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Sistema de ficheros en solo lectura",
+          "cmds": [
+            "oc debug node/<nodo> -- chroot /host dmesg -T | grep -i -E 'read-only|I/O error|EXT4|XFS' | tail -20"
+          ],
+          "note": "Indica errores de disco o de la capa de almacenamiento: no reinicies sin revisar el origen."
+        }
+      ]
+    },
+    {
+      "id": "SYS-IO-001",
+      "component": "sistema",
+      "severity": "critical",
+      "any_level": true,
+      "pattern": "I/O error, dev (?<dev>\\w+)|blk_update_request: I/O error|Buffer I/O error|SCSI error|medium error",
+      "title": "Errores de I/O en dispositivos de bloque",
+      "fix": "Posible disco defectuoso o problema de controladora/SAN. Revisar el hardware del nodo.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Errores de I/O en el dispositivo",
+          "cmds": [
+            "oc debug node/<nodo> -- chroot /host dmesg -T | grep -i -E '{dev}|I/O error' | tail -20",
+            "oc debug node/<nodo> -- chroot /host smartctl -a /dev/{dev}"
+          ],
+          "note": "Si smartctl no está disponible, revisa el disco desde la gestión del servidor (iDRAC/XCC/iLO)."
+        }
+      ]
+    },
+    {
+      "id": "SYS-FD-001",
+      "component": "sistema",
+      "severity": "medium",
+      "pattern": "too many open files|EMFILE",
+      "title": "Límite de descriptores de fichero agotado",
+      "fix": "Revisar límites (ulimit/LimitNOFILE) del proceso afectado.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Descriptores de fichero",
+          "cmds": [
+            "oc rsh -n {ns} {pod} sh -c \"ulimit -n; ls /proc/1/fd | wc -l\""
+          ]
+        }
+      ]
+    },
+    {
+      "id": "SYS-PANIC-001",
+      "component": "sistema",
+      "severity": "critical",
+      "any_level": true,
+      "pattern": "^panic: |goroutine \\d+ \\[running\\]|Kernel panic|segfault at|SIGSEGV",
+      "title": "Panic / segfault de un proceso",
+      "fix": "Revisar la traza completa (líneas siguientes) y buscar el bug conocido en la versión del componente.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Traza del panic",
+          "cmds": [
+            "oc logs {pod} -n {ns} --all-containers --previous --tail=200"
+          ],
+          "note": "Guarda la traza completa: es lo que pedirá soporte de IBM."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,265 @@
+{
+  "name": "Backup & Restore y Disaster Recovery",
+  "description": "Patrones genéricos de backup (OADP/Velero, S3, snapshots) y DR (Ramen, replicación). VALIDAR con tu versión de Fusion.",
+  "signatures": [
+    {
+      "id": "BR-JOB-001",
+      "component": "backup",
+      "severity": "high",
+      "pattern": "(backup|restore).{0,60}(PartiallyFailed|Failed|failed with)|phase.{0,10}(PartiallyFailed|FailedValidation)",
+      "title": "Backup o restore fallido",
+      "fix": "Revisar el detalle del job (errores por recurso/volumen) y los hallazgos de S3/snapshots en la misma franja.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Backups y restores fallidos",
+          "cmds": [
+            "oc get backups.data-protection.isf.ibm.com,restores.data-protection.isf.ibm.com -A | grep -i -E \"fail|partial\"",
+            "oc describe backups.data-protection.isf.ibm.com <backup> -n <ns> | sed -n \"/Status:/,$p\""
+          ]
+        },
+        {
+          "kind": "diag",
+          "title": "Logs y estado del pod donde aparece",
+          "cmds": [
+            "oc describe pod {pod} -n {ns} | tail -30",
+            "oc logs {pod} -n {ns} --all-containers --tail=200"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "BR-S3-001",
+      "component": "backup/s3",
+      "severity": "high",
+      "pattern": "AccessDenied|InvalidAccessKeyId|SignatureDoesNotMatch|403 Forbidden.{0,40}(s3|bucket)",
+      "title": "El almacenamiento S3 rechaza las credenciales",
+      "fix": "Verificar access/secret key, permisos del bucket y la política IAM.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Ubicaciones de backup y credenciales",
+          "cmds": [
+            "oc get backupstoragelocations.velero.io -A",
+            "oc get backupstoragelocations.velero.io -A -o jsonpath='{range .items[*]}{.metadata.name}: {.status.phase} {.status.message}{\"\\n\"}{end}'"
+          ]
+        },
+        {
+          "kind": "fix",
+          "title": "Actualizar las credenciales del destino S3",
+          "cmds": [
+            "# En la consola de Fusion: Backup & Restore > Locations > editar la ubicación y volver a introducir access key / secret key."
+          ],
+          "note": "Comprueba antes con el cliente que la clave no ha caducado o rotado y que el usuario tiene permisos sobre el bucket."
+        }
+      ]
+    },
+    {
+      "id": "BR-S3-002",
+      "component": "backup/s3",
+      "severity": "high",
+      "pattern": "RequestTimeTooSkewed|The difference between the request time and the current time is too large",
+      "title": "Desfase horario contra S3 (RequestTimeTooSkewed)",
+      "cause": [
+        "Nodos sin NTP o con hora incorrecta"
+      ],
+      "fix": "Corregir NTP/chrony en los nodos del clúster.",
+      "related": [
+        "PF-NTP-001"
+      ],
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Hora de los nodos",
+          "cmds": [
+            "for n in $(oc get nodes -o name); do echo \"== $n\"; oc debug $n -- chroot /host chronyc tracking 2>/dev/null | grep -E \"System time|Leap\"; done"
+          ]
+        },
+        {
+          "kind": "fix",
+          "title": "Configurar NTP en los nodos",
+          "cmds": [
+            "# Usa el comando de corrección de la regla PF-NTP-001 (MachineConfig de chrony) del preflight."
+          ],
+          "note": "S3 rechaza peticiones con más de 15 minutos de desfase."
+        }
+      ]
+    },
+    {
+      "id": "BR-S3-003",
+      "component": "backup/s3",
+      "severity": "high",
+      "pattern": "NoSuchBucket|BucketNotEmpty|InvalidBucketName|bucket .{0,60} (does not exist|not found)",
+      "title": "Bucket S3 inexistente o inválido",
+      "fix": "Comprobar el nombre del bucket y la región en la ubicación de backup.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Bucket configurado en cada ubicación",
+          "cmds": [
+            "oc get backupstoragelocations.velero.io -A -o jsonpath='{range .items[*]}{.metadata.name}: {.spec.objectStorage.bucket} {.status.phase}{\"\\n\"}{end}'"
+          ],
+          "note": "Verifica con el cliente que el bucket existe con ese nombre exacto (sensible a mayúsculas) en ese endpoint/región."
+        }
+      ]
+    },
+    {
+      "id": "BR-S3-004",
+      "component": "backup/s3",
+      "severity": "medium",
+      "pattern": "(s3|object store|backup storage location).{0,80}(timeout|unreachable|connection refused|no such host)",
+      "title": "Destino S3 inalcanzable",
+      "fix": "Revisar red, proxy (noProxy) y firewall hacia el endpoint S3.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Conectividad desde el clúster al endpoint S3",
+          "cmds": [
+            "oc get backupstoragelocations.velero.io -A -o jsonpath='{range .items[*]}{.metadata.name}: {.spec.config.s3Url}{\"\\n\"}{end}'",
+            "oc rsh -n {ns|ibm-backup-restore} {pod} curl -sv --max-time 10 <url-s3> 2>&1 | tail -20",
+            "oc get proxy cluster -o jsonpath='{.status.noProxy}{\"\\n\"}'"
+          ],
+          "note": "Si hay proxy, el endpoint S3 interno debe estar en noProxy. Si no hay curl en el pod, prueba desde: oc debug node/<nodo>."
+        }
+      ]
+    },
+    {
+      "id": "BR-SNAP-001",
+      "component": "backup/snapshots",
+      "severity": "high",
+      "pattern": "VolumeSnapshot.{0,80}(failed|error|not ready|ReadyToUse.{0,5}false)|failed to (create|take) snapshot|snapshot .{0,40} timed out|no VolumeSnapshotClass",
+      "title": "Fallo creando snapshots CSI",
+      "cause": [
+        "Falta VolumeSnapshotClass para el driver",
+        "Driver CSI sin soporte de snapshot",
+        "Backend sin espacio"
+      ],
+      "fix": "Comprobar que existe VolumeSnapshotClass por driver y el estado del snapshot-controller.",
+      "related": [
+        "HC-SNAP-001"
+      ],
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Snapshots y clases",
+          "cmds": [
+            "oc get volumesnapshot -A | grep -v true",
+            "oc get volumesnapshotclass",
+            "oc get volumesnapshotcontent | grep -v true | head",
+            "oc describe volumesnapshot <snapshot> -n <ns> | tail -20"
+          ],
+          "note": "Cada driver CSI necesita su VolumeSnapshotClass (ver HC-SNAP-001)."
+        }
+      ]
+    },
+    {
+      "id": "BR-MOVER-001",
+      "component": "backup/datamover",
+      "severity": "high",
+      "pattern": "(kopia|restic|data ?mover|datamover).{0,80}(error|failed|timeout)|DataUpload.{0,40}Failed|DataDownload.{0,40}Failed",
+      "title": "Fallo del data mover (copia de datos)",
+      "fix": "Revisar los pods del data mover, su memoria (OOM) y el rendimiento hacia el destino.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Trabajos del data mover",
+          "cmds": [
+            "oc get datauploads.velero.io,datadownloads.velero.io -A | grep -v Completed",
+            "oc get pods -A | grep -i -E \"kopia|mover|node-agent\" | grep -v Running"
+          ]
+        },
+        {
+          "kind": "diag",
+          "title": "Logs y estado del pod donde aparece",
+          "cmds": [
+            "oc describe pod {pod} -n {ns} | tail -30",
+            "oc logs {pod} -n {ns} --all-containers --tail=200"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "BR-AGENT-001",
+      "component": "backup",
+      "severity": "medium",
+      "pattern": "(backup|guardian|isf-data-protection|dataprotection).{0,80}(agent|hub|spoke).{0,60}(disconnected|not connected|unreachable|failed)",
+      "title": "Conexión hub/spoke o agente de backup caída",
+      "fix": "Revisar la conectividad entre el clúster hub y el spoke, y los pods del agente de backup.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Estado de la conexión hub/spoke",
+          "cmds": [
+            "oc get clusters.application.isf.ibm.com -A",
+            "oc get pods -n {ns|ibm-backup-restore} | grep -v Running"
+          ]
+        },
+        {
+          "kind": "diag",
+          "title": "Logs y estado del pod donde aparece",
+          "cmds": [
+            "oc describe pod {pod} -n {ns} | tail -30",
+            "oc logs {pod} -n {ns} --all-containers --tail=200"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "DR-VRG-001",
+      "component": "dr",
+      "severity": "high",
+      "pattern": "VolumeReplicationGroup.{0,80}(error|failed|not ready)|DRPlacementControl.{0,80}(failed|error)|failover.{0,40}failed|relocate.{0,40}failed",
+      "title": "Errores en replicación o failover de DR",
+      "fix": "Revisar DRPolicy, DRPC y VRG en ambos clústeres; comprobar la salud de la replicación.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Estado de DR",
+          "cmds": [
+            "oc get drplacementcontrol -A",
+            "oc get volumereplicationgroup -A",
+            "oc describe volumereplicationgroup <vrg> -n <ns> | sed -n \"/Status:/,$p\""
+          ]
+        }
+      ]
+    },
+    {
+      "id": "DR-MIRROR-001",
+      "component": "dr",
+      "severity": "high",
+      "pattern": "rbd-mirror.{0,80}(error|down|failed)|mirroring.{0,40}(unhealthy|error|stopped|split-brain)|image .{0,40} is not primary",
+      "title": "Replicación (mirroring) degradada",
+      "fix": "Revisar el estado del mirroring entre clústeres y la conectividad entre sitios (Submariner/red).",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Estado del mirroring de Ceph",
+          "cmds": [
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools rbd mirror pool status --verbose ocs-storagecluster-cephblockpool",
+            "oc rsh -n {cephns|openshift-storage} deploy/rook-ceph-tools ceph status"
+          ],
+          "note": "Si no existe rook-ceph-tools: oc patch OCSInitialization ocsinit -n openshift-storage --type json --patch '[{\"op\":\"replace\",\"path\":\"/spec/enableCephTools\",\"value\":true}]'"
+        }
+      ]
+    },
+    {
+      "id": "DR-SUBM-001",
+      "component": "dr",
+      "severity": "medium",
+      "pattern": "submariner.{0,80}(error|failed|disconnected)|Gateway.{0,40}(not connected|connecting)",
+      "title": "Conectividad entre clústeres (Submariner) con problemas",
+      "fix": "Revisar el estado de las conexiones de Submariner y los puertos IPsec/VXLAN en el firewall.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Estado de Submariner",
+          "cmds": [
+            "oc get gateways.submariner.io -A",
+            "oc get pods -n submariner-operator | grep -v Running"
+          ],
+          "note": "Si tienes subctl: subctl show all / subctl diagnose all."
+        }
+      ]
+    }
+  ]
+}

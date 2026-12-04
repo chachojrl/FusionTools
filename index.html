@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IBM Fusion Delivery Toolkit</title>
+  <meta name="description" content="Herramientas de despliegue para IBM Storage Fusion: preflight, health check, analizador de logs e inventario. Todo se procesa en el navegador.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23161616'/%3E%3Cpath d='M8 9h16v3H8zm0 5.5h16v3H8zM8 20h10v3H8z' fill='%230f62fe'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/styles.css">
+  <script>
+    // Tema antes de pintar (evita parpadeo)
+    try { const t = localStorage.getItem('fdt-theme'); if (t === 'dark' || (!t && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'dark'; } catch {}
+  </script>
+</head>
+<body>
+  <header class="shell-header" aria-label="Fusion Delivery Toolkit">
+    <button class="menu-btn" id="menuBtn" aria-label="Abrir menú"></button>
+    <a class="brand" href="#/"><span>IBM&nbsp;</span><b>Fusion Delivery Toolkit</b></a>
+    <div class="ctx" id="ctxClient" title="Cliente activo"></div>
+    <div class="ctx" id="ctxBundle" title="Bundle cargado"></div>
+    <div class="spacer"></div>
+    <div class="privacy" id="privacy"></div>
+    <button class="action" id="themeBtn" aria-label="Cambiar tema claro/oscuro" title="Tema claro/oscuro"></button>
+  </header>
+
+  <nav class="side-nav" id="sideNav" aria-label="Navegación principal"></nav>
+
+  <main id="main" tabindex="-1">
+    <div class="page"><div class="progress"><div></div></div></div>
+  </main>
+
+  <noscript><div class="page">Esta herramienta necesita JavaScript.</div></noscript>
+  <script type="module" src="app/main.js"></script>
+</body>
+</html>

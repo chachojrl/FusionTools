@@ -1,0 +1,1412 @@
+{
+  "_README": "Matriz de compatibilidad (formato v2: bloques sds/hci por versión). null = no documentado. ocp_system_requirements (opcional): subconjunto de 'ocp' que además aparece en la página System requirements; las versiones de OCP que están en 'ocp' pero no aquí se marcan como aviso (discrepancia de documentación). Pon verified=true cuando esté revisada.",
+  "schema": 2,
+  "verified": false,
+  "updated": "2026-12-04",
+  "source": "IBM Documentation (ibm.com/docs, fusion-software 2.7.x-2.14.x y SSFETU/SSBKNL6 2.14.0) y paginas de soporte support/pages/node/7081324 (matriz SDS) y node/6829067 (matriz HCI), extraidas manualmente. null = 'no documentado' (no estimado). Cobertura: 2.7-2.14 SDS; HCI 2.8-2.14 (hardware/red solo 2.14); 2.2-2.6 solo tabla de la matriz; 2.0, 2.1 y 2.5.0 sin datos. release_date/end_of_support no obtenidos (pagina de lifecycle renderizada por JS).",
+  "fusion_versions": {
+    "2.14": {
+      "doc": "https://www.ibm.com/docs/en/fusion-software/2.14.x",
+      "doc_hci": "https://www.ibm.com/docs/en/SSBKNL6_2.14.0",
+      "release_date": null,
+      "end_of_support": null,
+      "sds": {
+        "ocp": [
+          "4.16",
+          "4.17",
+          "4.18",
+          "4.19",
+          "4.20",
+          "4.21",
+          "4.22"
+        ],
+        "platforms": [
+          "BareMetal",
+          "VSphere",
+          "IBMPower",
+          "IBMZ",
+          "zCX",
+          "AWS",
+          "ROSA",
+          "Azure",
+          "ARO",
+          "IBMCloudROKS",
+          "GoogleCloud"
+        ],
+        "upgrade_from": [
+          "2.13",
+          "2.12"
+        ],
+        "minimums": {
+          "workers": null,
+          "base": {
+            "cpu_per_worker": null,
+            "mem_gi_per_worker": null,
+            "fusion_base_cpu_request": 4,
+            "fusion_base_mem_gi_request": 4,
+            "fusion_base_cpu_limit": 10,
+            "fusion_base_mem_gi_limit": 13,
+            "fusion_base_storage_mb": 500
+          },
+          "services": {
+            "gdp": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null,
+              "extra_cpu_cluster": 3,
+              "extra_mem_gi_cluster": 14,
+              "extra_cpu_limit_cluster": 14,
+              "extra_mem_gi_limit_cluster": 35,
+              "per_node_pct_cpu": 10,
+              "per_node_pct_mem": 10,
+              "note": "Ademas de 10% de vCPU y 10% de memoria de cada nodo. Cluster de almacenamiento remoto Scale >= 5.1.9.0 y file system version <= 37.00"
+            },
+            "df": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": 3,
+              "needs_free_disks": null,
+              "min_disk_gb": null,
+              "cpu_base": 22,
+              "cpu_per_osd": 2,
+              "mem_gi_base": 84,
+              "mem_gi_per_osd": 5,
+              "external_mode_cpu": 6,
+              "external_mode_mem_gi": 16,
+              "power_internal_cpu": 48,
+              "power_internal_mem_gi": 192,
+              "power_external_cpu": 24,
+              "power_external_mem_gi": 48,
+              "mcg": {
+                "core_cpu": 1,
+                "core_mem_gi": 4,
+                "db_cpu": 1,
+                "db_mem_gi": 4,
+                "endpoint_cpu": 1,
+                "endpoint_mem_gi": 2
+              },
+              "note": "CPU/RAM de DF dependen del numero de OSD (formula cpu_base + cpu_per_osd*OSD); no hay valor 'por nodo' documentado"
+            },
+            "br": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "hub_cpu": 4.5,
+              "hub_mem_gi": 9.5,
+              "spoke_cpu": 2.3,
+              "spoke_mem_gi": 2,
+              "hub_ephemeral_gi": 3.7,
+              "hub_pvc_gi": 200,
+              "spoke_pvc_gi": 10,
+              "per_extra_node_cpu": 0.2,
+              "per_extra_node_mem_mib": 150,
+              "data_mover_per_job_cpu": 2,
+              "data_mover_per_job_mem_gi": 2
+            },
+            "dr": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "note": "CPU/RAM de DR no publicados por separado en la documentacion consultada"
+            },
+            "dcs": {
+              "extra_cpu_cluster": 21,
+              "extra_mem_gi_cluster": 27,
+              "min_disk_gb": 120
+            },
+            "cas": {
+              "extra_cpu_cluster": 9,
+              "extra_mem_gi_cluster": 22,
+              "filesystem_gb": 550,
+              "nv_ingest_cpu": 30,
+              "nv_ingest_mem_gi": 90,
+              "nv_ingest_disk_gb": 100,
+              "docling_multimodal_cpu": 4.5,
+              "docling_multimodal_mem_gi": 13,
+              "docling_multimodal_disk_gb": 100,
+              "per_extra_collection_cpu": 1,
+              "per_extra_collection_mem_gi": 10,
+              "per_extra_collection_disk_gb": 1,
+              "note": "Para menos de 12 TB. Requiere 1 nodo GPU worker + 2 worker sin GPU. Con MIG: 2+ GPU NVIDIA MIG (H100, H200, RTX PRO 6000); sin MIG: 1 GPU por servicio NIM"
+            }
+          }
+        },
+        "components": {
+          "scale": "6.0.0.3 / 6.0.1.0 / 6.0.1.1 (GDP segun OCP)",
+          "odf": null
+        },
+        "notes": "DISCREPANCIA: la matriz de soporte marca OCP 4.16-4.22 (4.14/4.15 'support discontinued'; CAS 4.17-4.22; GDP 6.0.0.3 en 4.17-4.21, 6.0.1.0 en 4.21-4.22, 6.0.1.1 en 4.22; Native Console solo 4.22) pero 'System requirements' lista solo OCP 4.18-4.22. La doc dice que NO hay numero minimo de nodos (referencia: 3 control + 3 compute). upgrade_from: 2.13.x estandar; desde 2.12.x directo en configuraciones soportadas (Enhanced upgrade experience). VMware 7.0. Scale: system requirements indica Scale 5.2.3.x.",
+        "platform_services": {
+          "BareMetal": [
+            "df",
+            "df_discover",
+            "gdp",
+            "br",
+            "dcs",
+            "cas"
+          ],
+          "VSphere": [
+            "df",
+            "df_discover",
+            "gdp",
+            "br",
+            "dcs",
+            "cas"
+          ],
+          "IBMPower": [
+            "df",
+            "df_discover",
+            "gdp",
+            "br",
+            "dcs"
+          ],
+          "IBMZ": [
+            "df",
+            "df_discover",
+            "gdp",
+            "br",
+            "dcs"
+          ],
+          "zCX": [
+            "df",
+            "df_discover",
+            "gdp",
+            "br",
+            "dcs"
+          ],
+          "AWS": [
+            "df",
+            "df_discover",
+            "br",
+            "dcs"
+          ],
+          "ROSA": [
+            "df",
+            "gdp",
+            "br",
+            "dcs",
+            "cas"
+          ],
+          "Azure": [
+            "df",
+            "df_discover",
+            "br",
+            "dcs"
+          ],
+          "ARO": [
+            "df",
+            "df_discover",
+            "br",
+            "dcs"
+          ],
+          "IBMCloudROKS": [
+            "df_discover",
+            "br",
+            "dcs"
+          ],
+          "GoogleCloud": [
+            "df",
+            "df_discover",
+            "br"
+          ]
+        },
+        "ocp_system_requirements": [
+          "4.18",
+          "4.19",
+          "4.20",
+          "4.21",
+          "4.22"
+        ]
+      },
+      "hci": {
+        "ocp": [
+          "4.16",
+          "4.17",
+          "4.18",
+          "4.19",
+          "4.20",
+          "4.21",
+          "4.22"
+        ],
+        "upgrade_from": [
+          "2.13",
+          "2.12"
+        ],
+        "hardware": {
+          "min_nodes": 3,
+          "max_nodes_per_rack": 16,
+          "max_racks": null,
+          "min_racks_ha_multirack": 3,
+          "min_storage_nodes_per_rack_ha_multirack": 6,
+          "rack_u": 42,
+          "control_nodes_per_rack": 3,
+          "control_cores": [
+            32,
+            64
+          ],
+          "nvme_per_server": [
+            2,
+            10
+          ],
+          "nvme_sizes_tb": [
+            3.84,
+            7.68
+          ],
+          "node_models": [
+            "Lenovo 9155-C10",
+            "Lenovo 9155-C14",
+            "Lenovo 9155-C25 (nuevo en 2.14.0, 128 cores, 2048 GB)",
+            "Dell 9155-D10",
+            "Dell 9155-D14"
+          ],
+          "gpu_models": [
+            "Lenovo 9155-G03",
+            "Dell DG1",
+            "Dell DG2",
+            "Dell DG3",
+            "Dell DG4"
+          ]
+        },
+        "network": {
+          "storage_mtu": null,
+          "vlans_required": [
+            "VLAN cliente OpenShift (ID elegido por el cliente)",
+            "Native VLAN (normalmente 1)",
+            "Storage VLAN 3201 (solo GDP, modificable)"
+          ],
+          "vlans_reserved": [
+            "4091",
+            "3725-3999"
+          ],
+          "vlan_id_range": [
+            1,
+            4094
+          ],
+          "ips_per_node": null,
+          "ips_per_rack_extra": null,
+          "dns_records": [
+            "api",
+            "*.apps",
+            "bootstrap",
+            "control-<rack>-ru2..ru4",
+            "compute-<rack>-ruN",
+            "servicenode-<rackid>"
+          ],
+          "dns_notes": "Forward y reverse deben coincidir. En despliegues con IP estatica hay que bloquear la resolucion de 169.253.0.0/24.",
+          "ntp_required": true,
+          "ntp_servers_note": "Minimo 4 servidores, o 1 o 3; nunca 2",
+          "lacp_required": true,
+          "uplink_speeds_gbps": null,
+          "uplink_min_gbps_recommended_multirack": 25,
+          "multirack_max_latency_rtt_ms": 10,
+          "metro_dr": {
+            "gdp_only": true,
+            "max_latency_ms": 40,
+            "max_distance_km": 150,
+            "mtu_if_jumbo": 9216
+          },
+          "ports_firewall": [
+            "Entrada TCP 443, 6443",
+            "Salida 443 a icr.io, cp.icr.io, registry.redhat.io, quay.io y otros",
+            "GPFS efimeros TCP 60000-61000",
+            "Metro-DR: TCP 1191, 12345; UDP 4500; ESP (IP proto 50); ICMP; UDP 4490 solo con NAT",
+            "Service node: TCP 22, 443, 3000, 3900"
+          ]
+        },
+        "services_supported": [
+          "df",
+          "gdp",
+          "br",
+          "dr",
+          "dcs",
+          "cas"
+        ],
+        "components": {
+          "scale": "5.2.3.9 (GDP local); Remote Mount 6.0.0.3 / 6.0.1.0 / 6.0.1.1"
+        },
+        "notes": "OCP segun matriz HCI: FDF/BR/DCS 4.16-4.22, CAS 4.17-4.22, GDP 5.2.3.9 en 4.16-4.20. Upgrade directo 2.12.x->2.14.x solo con FDF (no GDP), OCP 4.19 o 4.20 (2AZ multi-rack), firmware nivel 2.12.0 y CAS >= 1.0.7 si esta instalado. Topologias soportadas: single rack, 2AZ, 3AZ. GDP solo soporta multi-rack por expansion. Multi-rack HA: minimo 3 racks; no hay maximo documentado."
+      },
+      "sources": [
+        "https://www.ibm.com/support/pages/node/7081324",
+        "https://www.ibm.com/support/pages/node/6829067",
+        "https://www.ibm.com/docs/en/fusion-software/2.14.x?topic=prerequisites-system-requirements",
+        "https://www.ibm.com/docs/en/SSFETU_2.14.0/services/sf_support_matrix.html",
+        "https://www.ibm.com/docs/en/SSFETU_2.14.0/sdsinstall/sf_sds_upgrade.html",
+        "https://www.ibm.com/docs/en/SSBKNL6_2.14.0/upgrade-new/upgrade-path-options.html",
+        "https://www.ibm.com/docs/en/SSBKNL6_2.14.0/install/sf_network_plan.html",
+        "https://www.ibm.com/docs/en/SSBKNL6_2.14.0/network/sf_network_firewall.html",
+        "https://www.ibm.com/docs/en/SSBKNL6_2.14.0/install/sf_hardware_overview.html",
+        "https://www.ibm.com/docs/en/SSBKNL6_2.14.0/install/sf_hardware_multirack.html",
+        "https://www.ibm.com/docs/en/SSBKNL6_2.14.0/metrodr/sf_networking_configuration.html"
+      ]
+    },
+    "2.13": {
+      "doc": "https://www.ibm.com/docs/en/fusion-software/2.13.x",
+      "release_date": null,
+      "end_of_support": null,
+      "sds": {
+        "ocp": [
+          "4.16",
+          "4.17",
+          "4.18",
+          "4.19",
+          "4.20",
+          "4.21"
+        ],
+        "platforms": null,
+        "upgrade_from": [
+          "2.12"
+        ],
+        "minimums": {
+          "workers": null,
+          "base": {
+            "cpu_per_worker": null,
+            "mem_gi_per_worker": null,
+            "fusion_base_cpu_request": 4,
+            "fusion_base_mem_gi_request": 4,
+            "fusion_base_cpu_limit": 10,
+            "fusion_base_mem_gi_limit": 13,
+            "fusion_base_storage_mb": 500
+          },
+          "services": {
+            "gdp": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null,
+              "extra_cpu_cluster": 3,
+              "extra_mem_gi_cluster": 14,
+              "extra_cpu_limit_cluster": 14,
+              "extra_mem_gi_limit_cluster": 35,
+              "per_node_pct_cpu": 10,
+              "per_node_pct_mem": 10,
+              "note": "Ademas de 10% de vCPU y 10% de memoria de cada nodo. Cluster de almacenamiento remoto Scale >= 5.1.9.0 y file system version <= 37.00"
+            },
+            "df": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": 3,
+              "needs_free_disks": null,
+              "min_disk_gb": null,
+              "cpu_base": 22,
+              "cpu_per_osd": 2,
+              "mem_gi_base": 84,
+              "mem_gi_per_osd": 5,
+              "external_mode_cpu": 6,
+              "external_mode_mem_gi": 16,
+              "power_internal_cpu": 48,
+              "power_internal_mem_gi": 192,
+              "power_external_cpu": 24,
+              "power_external_mem_gi": 48,
+              "mcg": {
+                "core_cpu": 1,
+                "core_mem_gi": 4,
+                "db_cpu": 1,
+                "db_mem_gi": 4,
+                "endpoint_cpu": 1,
+                "endpoint_mem_gi": 2
+              },
+              "note": "CPU/RAM de DF dependen del numero de OSD (formula cpu_base + cpu_per_osd*OSD); no hay valor 'por nodo' documentado"
+            },
+            "br": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "hub_cpu": 4.5,
+              "hub_mem_gi": 9.5,
+              "spoke_cpu": 2.3,
+              "spoke_mem_gi": 2,
+              "hub_ephemeral_gi": 3.7,
+              "hub_pvc_gi": 200,
+              "spoke_pvc_gi": 10,
+              "per_extra_node_cpu": 0.2,
+              "per_extra_node_mem_mib": 150,
+              "data_mover_per_job_cpu": 2,
+              "data_mover_per_job_mem_gi": 2
+            },
+            "dr": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "note": "CPU/RAM de DR no publicados por separado en la documentacion consultada"
+            },
+            "dcs": {
+              "extra_cpu_cluster": 21,
+              "extra_mem_gi_cluster": 27,
+              "min_disk_gb": 120
+            },
+            "cas": {
+              "extra_cpu_cluster": 9,
+              "extra_mem_gi_cluster": 22,
+              "filesystem_gb": 550,
+              "nv_ingest_cpu": 30,
+              "nv_ingest_mem_gi": 90,
+              "nv_ingest_disk_gb": 100,
+              "docling_multimodal_cpu": 4.5,
+              "docling_multimodal_mem_gi": 13,
+              "docling_multimodal_disk_gb": 100,
+              "per_extra_collection_cpu": 1,
+              "per_extra_collection_mem_gi": 10,
+              "per_extra_collection_disk_gb": 1,
+              "note": "Para menos de 12 TB. Requiere 1 nodo GPU worker + 2 worker sin GPU. Con MIG: 2+ GPU NVIDIA MIG (H100, H200, RTX PRO 6000); sin MIG: 1 GPU por servicio NIM"
+            }
+          }
+        },
+        "components": {
+          "scale": "6.0.0.2 / 6.0.1.0 (GDP segun OCP)",
+          "odf": null
+        },
+        "notes": "Recursos: misma tabla que 2.14 (System requirements 2.13). OCP segun matriz 4.16-4.21 (FDF/BR/DCS); System requirements lista OCP 4.18-4.21. GDP 6.0.0.2 en 4.17-4.21, 6.0.1.0 en 4.21; CAS 4.17-4.21. Pagina de plataformas de 2.13 existe pero no se extrajo: platforms no documentado aqui. Upgrade: 2.12.0/2.12.1 -> 2.12.2 -> 2.13.x.",
+        "ocp_system_requirements": [
+          "4.18",
+          "4.19",
+          "4.20",
+          "4.21"
+        ]
+      },
+      "hci": {
+        "ocp": [
+          "4.16",
+          "4.17",
+          "4.18",
+          "4.19",
+          "4.20",
+          "4.21"
+        ],
+        "upgrade_from": null,
+        "hardware": null,
+        "network": null,
+        "services_supported": [
+          "df",
+          "gdp",
+          "br",
+          "dcs",
+          "cas"
+        ],
+        "components": {
+          "scale": "5.2.3.7"
+        },
+        "notes": "FDF/BR/DCS 4.16-4.21; CAS 4.17-4.21; GDP 5.2.3.7 en 4.16-4.20; Remote Mount GDP 6.0.0.2/6.0.1.0. hardware/network de HCI: no recuperados para esta version (solo documentados en 2.14). OCP/Scale/servicios salen de la matriz de soporte HCI (support/pages/node/6829067)."
+      },
+      "sources": [
+        "https://www.ibm.com/support/pages/node/7081324",
+        "https://www.ibm.com/support/pages/node/6829067",
+        "https://www.ibm.com/docs/en/fusion-software/2.13.x?topic=prerequisites-system-requirements",
+        "https://www.ibm.com/docs/en/SSFETU_2.14.0/sdsinstall/sf_sds_upgrade.html"
+      ]
+    },
+    "2.12": {
+      "doc": "https://www.ibm.com/docs/en/fusion-software/2.12.x",
+      "release_date": null,
+      "end_of_support": null,
+      "sds": {
+        "ocp": [
+          "4.16",
+          "4.17",
+          "4.18",
+          "4.19",
+          "4.20"
+        ],
+        "platforms": null,
+        "upgrade_from": [
+          "2.11"
+        ],
+        "minimums": {
+          "workers": null,
+          "base": {
+            "cpu_per_worker": null,
+            "mem_gi_per_worker": null
+          },
+          "services": {
+            "gdp": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null,
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            },
+            "df": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null
+            },
+            "br": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "hub_cpu": 4.94,
+              "hub_mem_gi": 10.76,
+              "spoke_cpu": 2.3,
+              "spoke_mem_gi": 2.1
+            },
+            "dr": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "note": "CPU/RAM de DR no publicados por separado en la documentacion consultada"
+            },
+            "dcs": {
+              "extra_cpu_cluster": 21,
+              "extra_mem_gi_cluster": 27
+            },
+            "cas": {
+              "extra_cpu_cluster": 9,
+              "extra_mem_gi_cluster": 22
+            }
+          }
+        },
+        "components": {
+          "scale": "6.0.0.1",
+          "odf": null
+        },
+        "notes": "OCP 4.16-4.20 (matriz y system requirements coinciden). GDP 6.0.0.1 en 4.17-4.20; CAS 4.17-4.20. Solo se recogieron BR, DCS y CAS (Request); DF/GDP no extraidos para 2.12. Upgrade: 2.11.0 -> 2.12.0 -> 2.12.1 -> 2.12.2."
+      },
+      "hci": {
+        "ocp": [
+          "4.16",
+          "4.17",
+          "4.18",
+          "4.19",
+          "4.20"
+        ],
+        "upgrade_from": null,
+        "hardware": null,
+        "network": null,
+        "services_supported": [
+          "df",
+          "gdp",
+          "br",
+          "dcs",
+          "cas"
+        ],
+        "components": {
+          "scale": "5.2.3.4 (2.12.0) / 5.2.3.6 (2.12.1+)"
+        },
+        "notes": "FDF/BR/DCS 4.16-4.20; CAS 4.17-4.20 (solo 4.17 y 4.18 en 2.12.0); GDP 4.16-4.20. hardware/network de HCI: no recuperados para esta version (solo documentados en 2.14). OCP/Scale/servicios salen de la matriz de soporte HCI (support/pages/node/6829067)."
+      },
+      "sources": [
+        "https://www.ibm.com/support/pages/node/7081324",
+        "https://www.ibm.com/support/pages/node/6829067",
+        "https://www.ibm.com/docs/en/fusion-software/2.12.x?topic=prerequisites-system-requirements"
+      ]
+    },
+    "2.11": {
+      "doc": "https://www.ibm.com/docs/en/fusion-software/2.11.x",
+      "release_date": null,
+      "end_of_support": null,
+      "sds": {
+        "ocp": [
+          "4.14",
+          "4.15",
+          "4.16",
+          "4.17",
+          "4.18",
+          "4.19"
+        ],
+        "platforms": null,
+        "upgrade_from": [
+          "2.10",
+          "2.9.1"
+        ],
+        "minimums": {
+          "workers": null,
+          "base": {
+            "cpu_per_worker": null,
+            "mem_gi_per_worker": null
+          },
+          "services": {
+            "gdp": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null,
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            },
+            "df": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null,
+              "mem_gi_base": 56,
+              "mem_gi_per_osd": 5,
+              "cpu_limit": 26,
+              "note": "Memoria Request: 56 + 5*OSD GiB; limite CPU 26"
+            },
+            "br": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "hub_cpu": 4.91,
+              "hub_mem_gi": 17.91,
+              "spoke_cpu": 1.39,
+              "spoke_mem_gi": 2.05
+            },
+            "dr": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "note": "CPU/RAM de DR no publicados por separado en la documentacion consultada"
+            },
+            "dcs": {
+              "extra_cpu_cluster": 18,
+              "extra_mem_gi_cluster": 26
+            },
+            "cas": {
+              "extra_cpu_cluster": 8,
+              "extra_mem_gi_cluster": 18
+            }
+          }
+        },
+        "components": {
+          "scale": "5.2.3.x",
+          "odf": null
+        },
+        "notes": "OCP 4.14-4.19. GDP 5.2.3.x en 4.16-4.18; CAS 4.17-4.18. GPU L40S/A10G permitidas. Upgrade directo 2.10.0 -> 2.11.0 (2.9.0 -> 2.9.1 -> 2.10.0 -> 2.11)."
+      },
+      "hci": {
+        "ocp": [
+          "4.14",
+          "4.15",
+          "4.16",
+          "4.17",
+          "4.18",
+          "4.19"
+        ],
+        "upgrade_from": null,
+        "hardware": null,
+        "network": null,
+        "services_supported": [
+          "df",
+          "gdp",
+          "br",
+          "dcs",
+          "cas"
+        ],
+        "components": {
+          "scale": "5.2.3.0 - 5.2.3.3"
+        },
+        "notes": "FDF 4.16-4.19; BR/DCS 4.14-4.19; CAS 4.15-4.18; GDP 4.16-4.18. hardware/network de HCI: no recuperados para esta version (solo documentados en 2.14). OCP/Scale/servicios salen de la matriz de soporte HCI (support/pages/node/6829067)."
+      },
+      "sources": [
+        "https://www.ibm.com/support/pages/node/7081324",
+        "https://www.ibm.com/support/pages/node/6829067",
+        "https://www.ibm.com/docs/en/fusion-software/2.11.x?topic=prerequisites-system-requirements"
+      ]
+    },
+    "2.10": {
+      "doc": "https://www.ibm.com/docs/en/fusion-software/2.10.x",
+      "release_date": null,
+      "end_of_support": null,
+      "sds": {
+        "ocp": [
+          "4.14",
+          "4.15",
+          "4.16",
+          "4.17",
+          "4.18"
+        ],
+        "platforms": null,
+        "upgrade_from": [
+          "2.9.1"
+        ],
+        "minimums": {
+          "workers": null,
+          "base": {
+            "cpu_per_worker": null,
+            "mem_gi_per_worker": null
+          },
+          "services": {
+            "gdp": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null,
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            },
+            "df": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null
+            },
+            "br": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "hub_cpu": 4.46,
+              "hub_mem_gi": 17.78,
+              "spoke_cpu": 1.39,
+              "spoke_mem_gi": 2.05
+            },
+            "dr": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "note": "CPU/RAM de DR no publicados por separado en la documentacion consultada"
+            },
+            "dcs": {
+              "extra_cpu_cluster": 20,
+              "extra_mem_gi_cluster": 40
+            },
+            "cas": {
+              "extra_cpu_cluster": 160,
+              "extra_mem_gi_cluster": 768,
+              "filesystem_gb": 200,
+              "ha_over_12tb_cpu": 320,
+              "ha_over_12tb_mem_gi": 2560,
+              "note": "Valores del starter (documentacion 2.10); distintos de las versiones posteriores"
+            }
+          }
+        },
+        "components": {
+          "scale": "5.2.3.x",
+          "odf": null
+        },
+        "notes": "OCP 4.14-4.18. CAS 4.16-4.18. Upgrade: 2.9.1 -> 2.10.0 (2.9.0 pasa antes por 2.9.1)."
+      },
+      "hci": {
+        "ocp": [
+          "4.14",
+          "4.15",
+          "4.16",
+          "4.17",
+          "4.18"
+        ],
+        "upgrade_from": null,
+        "hardware": null,
+        "network": null,
+        "services_supported": [
+          "df",
+          "gdp",
+          "br",
+          "dcs",
+          "cas"
+        ],
+        "components": {
+          "scale": "5.2.3.0"
+        },
+        "notes": "2.10.0: FDF 4.16-4.18; BR/DCS 4.14-4.18; CAS 4.16-4.18; GDP 5.2.3.0 en 4.16-4.18. hardware/network de HCI: no recuperados para esta version (solo documentados en 2.14). OCP/Scale/servicios salen de la matriz de soporte HCI (support/pages/node/6829067)."
+      },
+      "sources": [
+        "https://www.ibm.com/support/pages/node/7081324",
+        "https://www.ibm.com/support/pages/node/6829067",
+        "https://www.ibm.com/docs/en/fusion-software/2.10.x?topic=prerequisites-system-requirements"
+      ]
+    },
+    "2.9": {
+      "doc": "https://www.ibm.com/docs/en/fusion-software/2.9.x",
+      "release_date": null,
+      "end_of_support": null,
+      "sds": {
+        "ocp": [
+          "4.12",
+          "4.14",
+          "4.15",
+          "4.16",
+          "4.17"
+        ],
+        "platforms": null,
+        "upgrade_from": null,
+        "minimums": {
+          "workers": null,
+          "base": {
+            "cpu_per_worker": null,
+            "mem_gi_per_worker": null
+          },
+          "services": {
+            "gdp": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null,
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            },
+            "df": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null
+            },
+            "br": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "hub_cpu": 5,
+              "hub_mem_gi": 17,
+              "spoke_cpu": 2,
+              "spoke_mem_gi": 2
+            },
+            "dr": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "note": "CPU/RAM de DR no publicados por separado en la documentacion consultada"
+            },
+            "dcs": {
+              "extra_cpu_cluster": 14,
+              "extra_mem_gi_cluster": 29,
+              "min_disk_gb": 120
+            },
+            "cas": {
+              "extra_cpu_cluster": 160,
+              "extra_mem_gi_cluster": 768,
+              "filesystem_gb": 200,
+              "note": "Solo en 2.9.1 (OCP 4.15-4.17); mismos valores que 2.10"
+            }
+          }
+        },
+        "components": {
+          "scale": "5.2.1.x (2.9) / 5.2.2.x (2.9.1)",
+          "odf": null
+        },
+        "notes": "FDF: 4.12 y 4.14-4.17; BR: 4.14-4.17; DCS: 4.12 y 4.14-4.17. GDP 5.2.1.x en 4.14-4.16 (2.9) y 5.2.2.x en 4.15-4.17 (2.9.1). Upgrade: 2.9.0 -> 2.9.1."
+      },
+      "hci": {
+        "ocp": [
+          "4.14",
+          "4.15",
+          "4.16"
+        ],
+        "upgrade_from": null,
+        "hardware": null,
+        "network": null,
+        "services_supported": [
+          "df",
+          "gdp",
+          "br",
+          "dcs"
+        ],
+        "components": {
+          "scale": "5.2.1.x"
+        },
+        "notes": "2.9.0: GDP 4.14-4.16; FDF 4.16; BR 4.14-4.16; DCS 4.14 y 4.16. hardware/network de HCI: no recuperados para esta version (solo documentados en 2.14). OCP/Scale/servicios salen de la matriz de soporte HCI (support/pages/node/6829067)."
+      },
+      "sources": [
+        "https://www.ibm.com/support/pages/node/7081324",
+        "https://www.ibm.com/support/pages/node/6829067",
+        "https://www.ibm.com/docs/en/fusion-software/2.9.x?topic=prerequisites-system-requirements"
+      ]
+    },
+    "2.8": {
+      "doc": "https://www.ibm.com/docs/en/fusion-software/2.8.x",
+      "release_date": null,
+      "end_of_support": null,
+      "sds": {
+        "ocp": [
+          "4.12",
+          "4.14",
+          "4.15",
+          "4.16"
+        ],
+        "platforms": null,
+        "upgrade_from": null,
+        "minimums": {
+          "workers": null,
+          "base": {
+            "cpu_per_worker": null,
+            "mem_gi_per_worker": null
+          },
+          "services": {
+            "gdp": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null,
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            },
+            "df": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null
+            },
+            "br": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "hub_cpu": 5,
+              "hub_mem_gi": 17,
+              "spoke_cpu": 2,
+              "spoke_mem_gi": 2
+            },
+            "dr": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "note": "CPU/RAM de DR no publicados por separado en la documentacion consultada"
+            },
+            "dcs": {
+              "extra_cpu_cluster": 14,
+              "extra_mem_gi_cluster": 29,
+              "min_disk_gb": 500
+            }
+          }
+        },
+        "components": {
+          "scale": "5.2.0.0 (2.8.0) / 5.2.0.1 (2.8.1, 2.8.2)",
+          "odf": null
+        },
+        "notes": "2.8.0: OCP 4.12-4.15. 2.8.1: OCP 4.12-4.16 (BR 2.8.1 NO soportado en OCP 4.16). No se puede habilitar DCS en 2.8.0 tras actualizar OCP a 4.15. DCS en 2.8.1/2.8.2: 4.14 y 4.16 (4.15 no marcado). OKE permitido desde 2.8."
+      },
+      "hci": {
+        "ocp": [
+          "4.12",
+          "4.14",
+          "4.15",
+          "4.16"
+        ],
+        "upgrade_from": null,
+        "hardware": null,
+        "network": null,
+        "services_supported": [
+          "df",
+          "gdp",
+          "br",
+          "dcs"
+        ],
+        "components": {
+          "scale": "5.2.0.x"
+        },
+        "notes": "GDP 4.14-4.15; FDF 4.16; BR 4.14-4.16 (o 4.12-4.15); DCS 4.14 y 4.16 (4.12 y 4.14 en 2.8.0). hardware/network de HCI: no recuperados para esta version (solo documentados en 2.14). OCP/Scale/servicios salen de la matriz de soporte HCI (support/pages/node/6829067)."
+      },
+      "sources": [
+        "https://www.ibm.com/support/pages/node/7081324",
+        "https://www.ibm.com/support/pages/node/6829067",
+        "https://www.ibm.com/docs/en/fusion-software/2.8.x?topic=prerequisites-system-requirements"
+      ]
+    },
+    "2.7": {
+      "doc": "https://www.ibm.com/docs/en/fusion-software/2.7.x",
+      "release_date": null,
+      "end_of_support": null,
+      "sds": {
+        "ocp": [
+          "4.10",
+          "4.12",
+          "4.13",
+          "4.14"
+        ],
+        "platforms": null,
+        "upgrade_from": null,
+        "minimums": {
+          "workers": null,
+          "base": {
+            "cpu_per_worker": null,
+            "mem_gi_per_worker": null,
+            "fusion_base_cpu_request": 4,
+            "fusion_base_mem_gi_request": 4
+          },
+          "services": {
+            "gdp": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null,
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            },
+            "df": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null
+            },
+            "br": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "hub_cpu": 4,
+              "hub_mem_gi": 16,
+              "spoke_cpu": 2,
+              "spoke_mem_gi": 2
+            },
+            "dr": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "note": "CPU/RAM de DR no publicados por separado en la documentacion consultada"
+            },
+            "dcs": {
+              "extra_cpu_cluster": 18,
+              "extra_mem_gi_cluster": 46,
+              "min_disk_gb": 500
+            }
+          }
+        },
+        "components": {
+          "scale": "5.1.7 efix (2.7.0) / 5.1.9.1 (2.7.1, 2.7.2)",
+          "odf": null
+        },
+        "notes": "OCP 4.14 solo desde 2.7.1. VMware 6.7 o 7.0. La matriz marca GDP/FDF/BR/DCS en 4.12 y 4.14."
+      },
+      "sources": [
+        "https://www.ibm.com/support/pages/node/7081324",
+        "https://www.ibm.com/docs/en/fusion-software/2.7.x?topic=prerequisites-system-requirements"
+      ]
+    },
+    "2.6": {
+      "doc": null,
+      "release_date": null,
+      "end_of_support": null,
+      "sds": {
+        "ocp": [
+          "4.10",
+          "4.12",
+          "4.13"
+        ],
+        "platforms": null,
+        "upgrade_from": null,
+        "minimums": {
+          "workers": null,
+          "base": {
+            "cpu_per_worker": null,
+            "mem_gi_per_worker": null
+          },
+          "services": {
+            "gdp": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null,
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            },
+            "df": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null
+            },
+            "br": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            },
+            "dr": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "note": "CPU/RAM de DR no publicados por separado en la documentacion consultada"
+            },
+            "dcs": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            }
+          }
+        },
+        "components": {
+          "scale": "5.1.7 (2.6) / 5.1.7 efix (2.6.1)",
+          "odf": "4.12 (2.6) / 4.13 (2.6.1)"
+        },
+        "notes": "OCP 4.13 solo desde 2.6.1. Solo datos de la tabla de la matriz de soporte SDS (OCP / Scale / DF / BR / DCS). No existe documentacion en IBM Documentation para esta version; minimos de CPU/RAM, plataformas y upgrade no documentados. Bloque HCI no recuperado.",
+        "service_versions": {
+          "2.6": {
+            "ocp": [
+              "4.10",
+              "4.12"
+            ],
+            "br": "2.6",
+            "dcs": "2.1.1"
+          },
+          "2.6.1": {
+            "ocp": [
+              "4.10",
+              "4.12",
+              "4.13"
+            ],
+            "br": "2.6.1",
+            "dcs": "2.1.2"
+          }
+        }
+      },
+      "sources": [
+        "https://www.ibm.com/support/pages/node/7081324"
+      ]
+    },
+    "2.5": {
+      "doc": null,
+      "release_date": null,
+      "end_of_support": null,
+      "sds": {
+        "ocp": [
+          "4.10",
+          "4.12"
+        ],
+        "platforms": null,
+        "upgrade_from": null,
+        "minimums": {
+          "workers": null,
+          "base": {
+            "cpu_per_worker": null,
+            "mem_gi_per_worker": null
+          },
+          "services": {
+            "gdp": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null,
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            },
+            "df": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null
+            },
+            "br": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            },
+            "dr": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "note": "CPU/RAM de DR no publicados por separado en la documentacion consultada"
+            },
+            "dcs": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            }
+          }
+        },
+        "components": {
+          "scale": "5.1.7",
+          "odf": "4.12"
+        },
+        "notes": "No hay fila 2.5.0 en la matriz. Solo datos de la tabla de la matriz de soporte SDS (OCP / Scale / DF / BR / DCS). No existe documentacion en IBM Documentation para esta version; minimos de CPU/RAM, plataformas y upgrade no documentados. Bloque HCI no recuperado.",
+        "service_versions": {
+          "2.5.1": {
+            "br": "2.5.1",
+            "dcs": "2.1.0"
+          },
+          "2.5.2": {
+            "br": "2.5.2",
+            "dcs": "2.10 (tal cual en la fuente; posible errata de 2.1.x)"
+          }
+        }
+      },
+      "sources": [
+        "https://www.ibm.com/support/pages/node/7081324"
+      ]
+    },
+    "2.4": {
+      "doc": null,
+      "release_date": null,
+      "end_of_support": null,
+      "sds": {
+        "ocp": [
+          "4.8",
+          "4.10"
+        ],
+        "platforms": null,
+        "upgrade_from": null,
+        "minimums": {
+          "workers": null,
+          "base": {
+            "cpu_per_worker": null,
+            "mem_gi_per_worker": null
+          },
+          "services": {
+            "gdp": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null,
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            },
+            "df": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null
+            },
+            "br": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            },
+            "dr": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "note": "CPU/RAM de DR no publicados por separado en la documentacion consultada"
+            },
+            "dcs": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            }
+          }
+        },
+        "components": {
+          "scale": "5.1.6",
+          "odf": null
+        },
+        "notes": "Solo datos de la tabla de la matriz de soporte SDS (OCP / Scale / DF / BR / DCS). No existe documentacion en IBM Documentation para esta version; minimos de CPU/RAM, plataformas y upgrade no documentados. Bloque HCI no recuperado.",
+        "service_versions": {
+          "2.4": {
+            "br": null,
+            "dcs": "2.0.5.2"
+          }
+        }
+      },
+      "sources": [
+        "https://www.ibm.com/support/pages/node/7081324"
+      ]
+    },
+    "2.3": {
+      "doc": null,
+      "release_date": null,
+      "end_of_support": null,
+      "sds": {
+        "ocp": [
+          "4.8",
+          "4.10"
+        ],
+        "platforms": null,
+        "upgrade_from": null,
+        "minimums": {
+          "workers": null,
+          "base": {
+            "cpu_per_worker": null,
+            "mem_gi_per_worker": null
+          },
+          "services": {
+            "gdp": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null,
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            },
+            "df": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null
+            },
+            "br": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            },
+            "dr": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "note": "CPU/RAM de DR no publicados por separado en la documentacion consultada"
+            },
+            "dcs": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            }
+          }
+        },
+        "components": {
+          "scale": "5.1.5",
+          "odf": null
+        },
+        "notes": "Solo datos de la tabla de la matriz de soporte SDS (OCP / Scale / DF / BR / DCS). No existe documentacion en IBM Documentation para esta version; minimos de CPU/RAM, plataformas y upgrade no documentados. Bloque HCI no recuperado.",
+        "service_versions": {
+          "2.3": {
+            "br": null,
+            "dcs": "2.0.5"
+          }
+        }
+      },
+      "sources": [
+        "https://www.ibm.com/support/pages/node/7081324"
+      ]
+    },
+    "2.2": {
+      "doc": null,
+      "release_date": null,
+      "end_of_support": null,
+      "sds": {
+        "ocp": [
+          "4.8",
+          "4.9",
+          "4.10"
+        ],
+        "platforms": null,
+        "upgrade_from": null,
+        "minimums": {
+          "workers": null,
+          "base": {
+            "cpu_per_worker": null,
+            "mem_gi_per_worker": null
+          },
+          "services": {
+            "gdp": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null,
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            },
+            "df": {
+              "cpu_per_storage_node": null,
+              "mem_gi_per_storage_node": null,
+              "min_storage_nodes": null,
+              "needs_free_disks": null,
+              "min_disk_gb": null
+            },
+            "br": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            },
+            "dr": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null,
+              "note": "CPU/RAM de DR no publicados por separado en la documentacion consultada"
+            },
+            "dcs": {
+              "extra_cpu_cluster": null,
+              "extra_mem_gi_cluster": null
+            }
+          }
+        },
+        "components": {
+          "scale": "5.1.3 (2.2) / 5.1.3.1 (2.2.1)",
+          "odf": null
+        },
+        "notes": "OCP 4.10 solo en 2.2.1; 4.9 solo en 2.2. Solo datos de la tabla de la matriz de soporte SDS (OCP / Scale / DF / BR / DCS). No existe documentacion en IBM Documentation para esta version; minimos de CPU/RAM, plataformas y upgrade no documentados. Bloque HCI no recuperado.",
+        "service_versions": {
+          "2.2": {
+            "ocp": [
+              "4.8",
+              "4.9"
+            ],
+            "dcs": "2.0.4.5"
+          },
+          "2.2.1": {
+            "ocp": [
+              "4.8",
+              "4.10"
+            ],
+            "dcs": "2.0.4.5"
+          }
+        }
+      },
+      "sources": [
+        "https://www.ibm.com/support/pages/node/7081324"
+      ]
+    }
+  },
+  "general": {
+    "max_clock_offset_seconds": null,
+    "recommended_mtu_min": null,
+    "notes": "Sin valor oficial documentado. 2.14 HCI: NTP minimo 4 servidores (o 1 o 3); MTU 9216+ solo si hay jumbo frames en Metro-DR."
+  }
+}

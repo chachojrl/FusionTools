@@ -1,0 +1,206 @@
+{
+  "name": "Storage Scale (Global Data Platform)",
+  "description": "Patrones genéricos de IBM Storage Scale / GPFS. VALIDAR contra casos reales y la documentación de tu versión.",
+  "signatures": [
+    {
+      "id": "SCALE-QUORUM-001",
+      "component": "storage-scale",
+      "severity": "critical",
+      "scope": "validate",
+      "pattern": "lost quorum|quorum loss|Quorum loss|Node .{0,80} lost membership|lost membership in cluster",
+      "title": "Pérdida de quorum en Storage Scale",
+      "cause": [
+        "Problema de red entre nodos quorum (MTU, latencia, pérdida de paquetes)",
+        "Nodo quorum caído o reiniciado"
+      ],
+      "fix": "Verificar conectividad entre nodos quorum y el estado del clúster (mmgetstate -a desde un pod core).",
+      "related": [
+        "NET-MTU-001",
+        "K8S-NODE-001"
+      ],
+      "any_level": true,
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Estado del clúster de Scale",
+          "cmds": [
+            "oc get pods -n {scalens|ibm-spectrum-scale} -l app.kubernetes.io/name=core -o wide",
+            "oc exec -n {scalens|ibm-spectrum-scale} <pod-core> -c gpfs -- mmgetstate -a",
+            "oc exec -n {scalens|ibm-spectrum-scale} <pod-core> -c gpfs -- mmhealth cluster show",
+            "oc exec -n {scalens|ibm-spectrum-scale} <pod-core> -c gpfs -- mmlscluster"
+          ],
+          "note": "Sustituye <pod-core> por uno de los pods core que lista el primer comando."
+        }
+      ]
+    },
+    {
+      "id": "SCALE-EXPEL-001",
+      "component": "storage-scale",
+      "severity": "critical",
+      "scope": "validate",
+      "pattern": "[Ee]xpel(led|ling)? (node|of)|Request sent to .{0,60} to expel|is being expelled",
+      "title": "Nodo expulsado del clúster de Scale (expel)",
+      "cause": [
+        "Red inestable entre nodos",
+        "Nodo sobrecargado que no responde a los leases"
+      ],
+      "fix": "Revisar la red de datos de Scale y la carga del nodo expulsado en la franja horaria.",
+      "any_level": true,
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Expulsiones y red entre nodos",
+          "cmds": [
+            "oc get pods -n {scalens|ibm-spectrum-scale} -l app.kubernetes.io/name=core -o wide",
+            "oc exec -n {scalens|ibm-spectrum-scale} <pod-core> -c gpfs -- mmgetstate -a",
+            "oc exec -n {scalens|ibm-spectrum-scale} <pod-core> -c gpfs -- mmhealth node show -N all",
+            "oc exec -n {scalens|ibm-spectrum-scale} <pod-core> -c gpfs -- mmdiag --network"
+          ],
+          "note": "Sustituye <pod-core> por uno de los pods core que lista el primer comando. Revisa MTU y latencia de la red de Scale (ver NET-MTU-001)."
+        }
+      ]
+    },
+    {
+      "id": "SCALE-DISK-001",
+      "component": "storage-scale",
+      "severity": "critical",
+      "scope": "validate",
+      "pattern": "(Disk|NSD) .{0,60} (failure|down|unavailable)|disk .{0,40} is down|unable to access (disk|NSD)|NSD .{0,40} is not available",
+      "title": "Disco/NSD caído o inaccesible",
+      "fix": "Revisar el estado de los discos (mmlsdisk) y el hardware/SAN asociado.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Estado de los discos (NSD)",
+          "cmds": [
+            "oc get pods -n {scalens|ibm-spectrum-scale} -l app.kubernetes.io/name=core -o wide",
+            "oc exec -n {scalens|ibm-spectrum-scale} <pod-core> -c gpfs -- mmlsdisk all -e",
+            "oc exec -n {scalens|ibm-spectrum-scale} <pod-core> -c gpfs -- mmlsnsd -M"
+          ],
+          "note": "Sustituye <pod-core> por uno de los pods core que lista el primer comando."
+        },
+        {
+          "kind": "fix",
+          "title": "Volver a activar discos",
+          "cmds": [
+            "oc exec -n {scalens|ibm-spectrum-scale} <pod-core> -c gpfs -- mmchdisk <filesystem> start -a"
+          ],
+          "note": "Solo cuando la causa (ruta SAN, nodo NSD) esté resuelta. Inicia la recuperación de los discos marcados como down."
+        }
+      ]
+    },
+    {
+      "id": "SCALE-FS-001",
+      "component": "storage-scale",
+      "severity": "high",
+      "scope": "validate",
+      "pattern": "File ?system .{0,60} (unmounted|panic|forced unmount)|Unmounting file system|E_STALE|Stale file handle|FSSTRUCT",
+      "title": "Filesystem desmontado o con errores de estructura",
+      "fix": "Revisar el motivo del desmontaje en mmfs.log; FSSTRUCT puede requerir mmfsck (consultar soporte).",
+      "any_level": true,
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Estado de los filesystems",
+          "cmds": [
+            "oc get pods -n {scalens|ibm-spectrum-scale} -l app.kubernetes.io/name=core -o wide",
+            "oc exec -n {scalens|ibm-spectrum-scale} <pod-core> -c gpfs -- mmlsmount all -L",
+            "oc exec -n {scalens|ibm-spectrum-scale} <pod-core> -c gpfs -- mmhealth node show filesystem -N all"
+          ],
+          "note": "Sustituye <pod-core> por uno de los pods core que lista el primer comando."
+        }
+      ]
+    },
+    {
+      "id": "SCALE-WAIT-001",
+      "component": "storage-scale",
+      "severity": "medium",
+      "scope": "validate",
+      "pattern": "long waiters|waiting \\d{2,}\\.\\d+ sec|Long waiter",
+      "title": "Long waiters (operaciones de I/O muy lentas)",
+      "fix": "Revisar rendimiento de disco/red; los long waiters persistentes indican cuello de botella.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Long waiters",
+          "cmds": [
+            "oc get pods -n {scalens|ibm-spectrum-scale} -l app.kubernetes.io/name=core -o wide",
+            "oc exec -n {scalens|ibm-spectrum-scale} <pod-core> -c gpfs -- mmdiag --waiters",
+            "oc exec -n {scalens|ibm-spectrum-scale} <pod-core> -c gpfs -- mmhealth cluster show"
+          ],
+          "note": "Sustituye <pod-core> por uno de los pods core que lista el primer comando. Waiters de varios segundos suelen indicar discos o red lentos."
+        }
+      ]
+    },
+    {
+      "id": "SCALE-DAEMON-001",
+      "component": "storage-scale",
+      "severity": "high",
+      "scope": "validate",
+      "pattern": "mmfsd (is not running|died|exited|restarting)|GPFS daemon (down|stopped)|mmfsd .{0,40}(signal|abort)",
+      "title": "Demonio de Scale (mmfsd) caído o reiniciándose",
+      "fix": "Revisar mmfs.log del nodo y el pod core correspondiente.",
+      "any_level": true,
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Demonio mmfsd",
+          "cmds": [
+            "oc get pods -n {scalens|ibm-spectrum-scale} -l app.kubernetes.io/name=core -o wide",
+            "oc get pods -n {scalens|ibm-spectrum-scale} | grep -v Running",
+            "oc exec -n {scalens|ibm-spectrum-scale} <pod-core> -c gpfs -- mmgetstate -a"
+          ],
+          "note": "Sustituye <pod-core> por uno de los pods core que lista el primer comando."
+        },
+        {
+          "kind": "diag",
+          "title": "Logs y estado del pod donde aparece",
+          "cmds": [
+            "oc describe pod {pod} -n {ns} | tail -30",
+            "oc logs {pod} -n {ns} --all-containers --tail=200"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "SCALE-CSI-001",
+      "component": "storage-scale",
+      "severity": "high",
+      "scope": "validate",
+      "pattern": "spectrumscale.csi.ibm.com.{0,120}(error|failed)|ibm-spectrum-scale-csi.{0,120}(error|failed)",
+      "title": "Errores en el driver CSI de Scale",
+      "fix": "Revisar los pods del driver CSI y la conectividad con la GUI/REST de Scale.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "Driver CSI de Scale",
+          "cmds": [
+            "oc get pods -n ibm-spectrum-scale-csi -o wide | grep -v Running",
+            "oc get csiscaleoperators -A",
+            "oc logs -n ibm-spectrum-scale-csi -l app=ibm-spectrum-scale-csi -c ibm-spectrum-scale-csi --tail=50"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "SCALE-GUI-001",
+      "component": "storage-scale",
+      "severity": "medium",
+      "scope": "validate",
+      "pattern": "(GUI|REST API).{0,60}(not reachable|unavailable|401|403|connection refused)",
+      "title": "GUI / REST de Scale no disponible para el operador o CSI",
+      "fix": "Comprobar los pods de la GUI y las credenciales del usuario CSI.",
+      "commands": [
+        {
+          "kind": "diag",
+          "title": "GUI / REST de Scale",
+          "cmds": [
+            "oc get pods -n {scalens|ibm-spectrum-scale} -l app.kubernetes.io/name=gui",
+            "oc get secret -n ibm-spectrum-scale-csi | grep -i gui"
+          ],
+          "note": "El operador y el CSI usan la REST de la GUI con un usuario propio; si cambió la contraseña o caducó, hay que actualizar el secret correspondiente."
+        }
+      ]
+    }
+  ]
+}
