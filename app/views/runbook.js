@@ -50,6 +50,7 @@ function drawForm() {
         <div class="form-row" style="align-items:flex-start">${F('deployment', 'Tipo', { select: [['sds', 'Fusion SDS'], ['hci', 'Fusion HCI']], redraw: true })}${F('version', 'Versión de Fusion', { select: mxVersions(state.matrix).map((v) => [v, v]), flex: '0 1 130px' })}${F('ocpVersion', 'OpenShift', { ph: '4.16', flex: '0 1 110px' })}</div>
         <div class="field"><span class="label-01">Servicios</span><div style="display:flex;gap:16px;flex-wrap:wrap;min-height:40px;align-items:center">${Object.entries(SERVICE_LABELS).map(([s, l]) => html`<label class="checkbox"><input type="checkbox" class="svc" value="${s}" ${inp.services.includes(s) ? 'checked' : ''}> ${l.split(' (')[0]}</label>`)}</div></div>
         <div class="form-row" style="align-items:flex-start">${F('cluster', 'Clúster', { ph: 'fusion' })}${F('domain', 'Dominio base', { ph: 'cliente.com' })}</div>
+        <div class="form-row" style="align-items:flex-start">${F('client', 'Cliente', { ph: 'para la cabecera del runbook' })}${F('author', 'Autor')}</div>
         ${sds ? html`<div style="margin-top:8px">${C('ocpNew', 'OpenShift se instala nuevo (genera el fragmento de install-config.yaml)')}</div>` : ''}
       </div>
       <div class="tile"><div class="h-productive-02" style="margin-bottom:12px">Conectividad</div>
@@ -68,7 +69,7 @@ function drawForm() {
         <div class="form-row" style="align-items:flex-start">${F('ibmPackages', 'Paquetes del catálogo de IBM', { area: true, help: 'isf-operator más los que la guía air-gapped indique para cada servicio.' })}${F('rhPackages', 'Paquetes del catálogo de Red Hat', { area: true, ph: 'opcional' })}</div>
         <div class="form-row" style="align-items:flex-start">${F('extraImages', 'Imágenes adicionales', { area: true, ph: 'una por línea', flex: '1 1 100%' })}</div>
         <div style="margin:4px 0 8px">${C('mirrorOcp', 'Replicar también OpenShift (instalación o actualización)')}</div>
-        ${inp.mirrorOcp ? html`<div class="form-row" style="align-items:flex-start">${F('ocpMin', 'Versión mínima', { ph: '4.16.20' })}${F('ocpMax', 'Versión máxima', { ph: 'igual a la mínima' })}</div>` : ''}
+        ${inp.mirrorOcp ? html`<div class="form-row" style="align-items:flex-start">${F('ocpMin', 'Versión mínima', { ph: '4.16.20', help: 'Versión completa 4.X.Z' })}${F('ocpMax', 'Versión máxima', { ph: 'igual a la mínima', help: 'Versión completa 4.X.Z' })}</div>` : ''}
       </div>` : ''}
     </div>`;
   $('#form').oninput = (e) => {
@@ -93,7 +94,7 @@ function drawOut() {
   const T = [['rb', 'Runbook', html`<span class="tag sm gray">${done}/${steps.length}</span>`], ...(sds ? [['yaml', 'YAML del operador', '']] : []), ...(air ? [['air', 'Air-gapped', '']] : []),
     ...(sds && (inp.ocpNew) ? [['ic', 'install-config', '']] : [])];
   if (!T.some((t) => t[0] === tab)) tab = 'rb';
-  const w = warnings(inp);
+  const w = warnings(inp, state.matrix);
   $('#out').innerHTML = html`
     <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:8px">
       <h2 style="margin:0">Resultado</h2>
@@ -107,7 +108,7 @@ function drawOut() {
     <div class="tabs" role="tablist">${T.map(([k, l, b]) => html`<button role="tab" data-t="${k}" class="${tab === k ? 'active' : ''}" aria-selected="${tab === k}">${l} ${b}</button>`)}</div>
     <div>${body(P)}</div>`;
   $$('#out .tabs button').forEach((b) => b.onclick = () => { tab = b.dataset.t; drawOut(); });
-  $('#md').onclick = () => download(`runbook-${base()}.md`, markdown(inp, inp.checks), 'text/markdown');
+  $('#md').onclick = () => download(`runbook-${base()}.md`, markdown(inp, inp.checks, state.matrix), 'text/markdown');
   $('#dy') && ($('#dy').onclick = () => download('fusion-install.yaml', installYaml(inp), 'application/yaml'));
   $('#di') && ($('#di').onclick = () => download('imageset-config.yaml', iscYaml(inp), 'application/yaml'));
   $$('[data-chk]').forEach((c) => c.onchange = () => { inp.checks[c.dataset.chk] = c.checked; save(); drawOut(); });
@@ -124,6 +125,6 @@ function body(P) {
   return P.map((p) => html`<div class="h-productive-02" style="margin:24px 0 8px">${p.title}</div>
     ${p.steps.map((s) => html`<div class="tile" style="margin-bottom:8px;padding:12px 16px">
       <label class="checkbox" style="align-items:flex-start;gap:10px"><input type="checkbox" data-chk="${s.id}" ${inp.checks[s.id] ? 'checked' : ''} style="margin-top:3px">
-        <span>${s.kind === 'fix' ? html`<span class="tag sm red">${icon('warn', 12)} modifica el clúster</span> ` : s.kind === 'write' ? html`<span class="tag sm yellow">escribe en disco o registry</span> ` : ''}<b style="font-weight:600">${s.title}</b>${s.note ? html`<div class="helper" style="margin-top:2px">${s.note}</div>` : ''}</span></label>
+        <span>${s.kind === 'fix' ? html`<span class="tag sm red">${icon('warn', 12)} modifica el clúster</span> ` : s.kind === 'write' ? html`<span class="tag sm yellow">escribe en disco o registry</span> ` : s.kind === 'host' ? html`<span class="tag sm yellow">modifica el bastión</span> ` : ''}<b style="font-weight:600">${s.title}</b>${s.note ? html`<div class="helper" style="margin-top:2px">${s.note}</div>` : ''}</span></label>
       ${s.cmds.length ? html`<div style="margin-top:8px">${code(s.cmds.join('\n'), 300)}</div>` : ''}</div>`)}`);
 }

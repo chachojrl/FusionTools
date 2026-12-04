@@ -3,7 +3,7 @@ import { state, loadStatic, onChange } from './state.js';
 import { icon, $, esc } from './ui/dom.js';
 import { store } from './core/store.js';
 
-export const VERSION = '1.7.0';
+export const VERSION = '1.8.0';
 
 const NAV = [
   { group: null, items: [{ path: '/', label: 'Inicio', icon: 'home' }] },
@@ -23,6 +23,8 @@ const NAV = [
     { path: '/logs', label: 'Analizador de logs', icon: 'logs', badge: () => state.logs ? `<span class="tag sm ${state.logs.findings.some((f) => f.severity === 'critical') ? 'red' : 'gray'}">${state.logs.findings.length}</span>` : '' },
     { path: '/inventory', label: 'Inventario', icon: 'inventory' },
     { path: '/asbuilt', label: 'Documento as-built', icon: 'doc' },
+    { path: '/compare', label: 'Comparar bundles', icon: 'compare' },
+    { path: '/upgrade', label: 'Preparar actualización', icon: 'upgrade' },
   ] },
   { group: 'Gestionar', items: [
     { path: '/clients', label: 'Clientes', icon: 'users' },
@@ -47,6 +49,8 @@ const ROUTES = {
   '/netplan': () => import('./views/netplan.js'),
   '/runbook': () => import('./views/runbook.js'),
   '/asbuilt': () => import('./views/asbuilt.js'),
+  '/compare': () => import('./views/compare.js'),
+  '/upgrade': () => import('./views/upgrade.js'),
   '/collector': () => import('./views/collector.js'),
   '/load': () => import('./views/load.js'),
   '/preflight': () => import('./views/checks.js').then((m) => ({ render: (el) => m.render(el, 'preflight') })),

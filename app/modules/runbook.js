@@ -2,13 +2,16 @@
 // Solo genera formatos estables y documentados de OpenShift/OLM/oc-mirror. Lo que depende de la versión de
 // Fusion (canal de la suscripción, imagen del catálogo, paquetes por servicio) es editable y va acompañado
 // del comando que lo consulta en el clúster: no se inventa.
-import { SERVICE_LABELS } from '../core/matrix.js';
+import { SERVICE_LABELS, spec } from '../core/matrix.js';
 
 export const FUSION_NS = 'ibm-spectrum-fusion-ns';
 export const FUSION_PKG = 'isf-operator';
 export const IBM_CATALOG = 'icr.io/cpopen/ibm-operator-catalog:latest';
 const list = (s) => String(s || '').split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
 const ocpMinor = (v) => (String(v || '').match(/^(\d+\.\d+)/) || [])[1] || '';
+const FULL = /^\d+\.\d+\.\d+$/;
+/** Ruta de una imagen dentro del registry espejo (oc-mirror v2 conserva la ruta de origen sin el host). */
+export const mirrorPath = (img) => String(img || '').replace(/^[^/]+\//, '');
 const q = (s) => (/^[\w./:@-]+$/.test(String(s)) ? String(s) : JSON.stringify(String(s)));
 
 export function defaults(target) {
@@ -16,7 +19,7 @@ export function defaults(target) {
     deployment: 'sds', version: target || '', services: ['gdp', 'br'], ocpVersion: '4.16', ocpNew: false,
     cluster: '', domain: '', internet: 'direct', proxy: '', noProxy: '', registry: '', regUser: '', hasCA: false,
     catalogName: 'ibm-operator-catalog', catalogImage: IBM_CATALOG, channel: '', approval: 'Manual',
-    ibmPackages: FUSION_PKG, rhPackages: '', extraImages: '', mirrorOcp: false, ocpMin: '', ocpMax: '',
+    ibmPackages: FUSION_PKG, rhPackages: '', extraImages: '', mirrorOcp: false, ocpMin: '', ocpMax: '', client: '', author: '',
     mirrorMode: 'm2d', workdir: '/opt/fusion-mirror', checks: {},
   };
 }
@@ -28,6 +31,7 @@ export function fromSurvey(a) {
   if (a.version) o.version = a.version;
   if (a.services) o.services = list(a.services);
   if (a.ocpVersion) o.ocpVersion = a.ocpVersion;
+  if (a.client) o.client = a.client;
   if (a.ocpExisting) o.ocpNew = a.ocpExisting === 'no';
   for (const k of ['cluster', 'domain', 'proxy', 'registry']) if (a[k]) o[k] = String(a[k]).trim();
   if (['direct', 'proxy', 'airgap'].includes(a.internet)) o.internet = a.internet;
@@ -59,6 +63,7 @@ export function iscYaml(i) {
   const m = ocpMinor(i.ocpVersion);
   if (i.mirrorOcp) {
     L.push('  platform:', '    channels:', `    - name: stable-${m || '<4.X>'}`);
+    if ((i.ocpMin && !FULL.test(i.ocpMin)) || (i.ocpMax && !FULL.test(i.ocpMax))) L.push('      # ATENCIÓN: minVersion y maxVersion deben ser versiones completas (4.X.Z)');
     if (i.ocpMin) L.push(`      minVersion: ${i.ocpMin}`);
     if (i.ocpMax || i.ocpMin) L.push(`      maxVersion: ${i.ocpMax || i.ocpMin}`);
     L.push('    graph: true');
@@ -111,11 +116,20 @@ export function phases(i) {
   if (air) P.push({ id: 'mirror', title: 'Air-gapped: réplica de imágenes', steps: [
     S('m-tools', 'diag', 'oc y oc-mirror v2 instalados en el bastión (misma versión menor que OpenShift)', ['oc version --client', 'oc mirror --v2 --help | head -5']),
     S('m-auth', 'diag', 'Credenciales para los registries de origen y destino', ['mkdir -p "${XDG_RUNTIME_DIR}/containers"', '# Copia ahí el pull secret de Red Hat como auth.json y añade IBM y el registry espejo:', 'cp pull-secret.json "${XDG_RUNTIME_DIR}/containers/auth.json"', 'podman login cp.icr.io -u cp -p "$IBM_ENTITLEMENT_KEY"', `podman login ${R}${i.regUser ? ` -u ${i.regUser}` : ''}`]),
-    S('m-isc', 'diag', 'Guarda el ImageSetConfiguration (pestaña Air-gapped) como imageset-config.yaml y revisa los paquetes', []),
+    S('m-ca', 'host', 'El bastión confía en la CA del registry espejo', [`sudo mkdir -p /etc/containers/certs.d/${R}`, `sudo cp /ruta/ca-registry.crt /etc/containers/certs.d/${R}/ca.crt`, `curl -sS -o /dev/null -w '%{http_code}\\n' --cacert /ruta/ca-registry.crt https://${R}/v2/`],
+      i.hasCA ? 'Sin esto, la carga al registry falla con "x509: certificate signed by unknown authority". Hazlo en cada bastión que hable con el registry.' : 'Solo si el registry usa un certificado de una CA interna. Un 401 o 200 en el curl indica que el certificado es de confianza.'),
+    S('m-isc', 'diag', 'Guarda el ImageSetConfiguration como imageset-config.yaml y revisa los paquetes', [], 'Está en el anexo de este runbook y en la pestaña Air-gapped.'),
     ...(i.mirrorMode === 'm2m'
       ? [S('m-m2m', 'write', 'Réplica directa al registry (bastión con acceso a internet y al registry)', [`oc mirror -c imageset-config.yaml --workspace file://${i.workdir} docker://${R} --v2`])]
-      : [S('m-m2d', 'write', 'Réplica a disco (lado con internet)', [`oc mirror -c imageset-config.yaml file://${i.workdir} --v2`, `du -sh ${i.workdir}`], 'Mueve el directorio completo (incluido working-dir) al lado desconectado.'),
+      : [S('m-space', 'diag', 'Espacio libre en el directorio de trabajo (lado con internet y lado desconectado)', [`mkdir -p ${i.workdir} && df -h ${i.workdir}`], 'OpenShift y los catálogos completos ocupan decenas o cientos de GB: deja margen. El tamaño real lo da el du del paso siguiente.'),
+        S('m-m2d', 'write', 'Réplica a disco (lado con internet)', [`oc mirror -c imageset-config.yaml file://${i.workdir} --v2`, `du -sh ${i.workdir}`]),
+        S('m-move', 'diag', 'Transporte al lado desconectado', [`find ${i.workdir} -type f | wc -l && du -sb ${i.workdir}   # anota ambos valores y compáralos en el lado desconectado`, '# Lleva: el directorio completo (incluido working-dir), imageset-config.yaml y los binarios oc y oc-mirror de la misma versión'], 'La carga necesita el mismo imageset-config.yaml y oc-mirror en el lado desconectado.'),
         S('m-d2m', 'write', 'Carga del disco al registry (lado desconectado)', [`oc mirror -c imageset-config.yaml --from file://${i.workdir} docker://${R} --v2`])]),
+    S('m-check', 'diag', 'Las imágenes están en el registry espejo', [
+      `skopeo inspect --no-tags docker://${R}/${mirrorPath(i.catalogImage)} | jq -r '.Digest'`,
+      ...list(i.extraImages).map((x) => `skopeo inspect --no-tags docker://${R}/${mirrorPath(x)} | jq -r '.Digest'`),
+      ...(i.mirrorOcp ? [`skopeo list-tags docker://${R}/openshift/release-images | jq -r '.Tags[]' | head`] : []),
+    ], 'Cada comando debe devolver un digest sha256.'),
     S('m-res', 'diag', 'Recursos generados para el clúster (IDMS, ITMS y CatalogSource)', [`ls ${i.workdir}/working-dir/cluster-resources/`]),
   ] });
 
@@ -154,7 +168,7 @@ export function phases(i) {
     P.push({ id: 'hci', title: 'Instalación de Fusion HCI', steps: [
       S('h-site', 'diag', 'Racks colocados, alimentación A/B conectada y uplinks cableados según el plan de red', []),
       S('h-wizard', 'diag', 'Asistente de instalación con los valores de la pestaña "Resumen para la instalación" del planificador de red', []),
-      air ? S('h-reg', 'diag', 'Registry empresarial configurado según la guía de HCI de la versión', [], 'El ImageSetConfiguration de la pestaña Air-gapped sirve de base para OpenShift y el catálogo de IBM; los repositorios exactos los indica la guía de HCI.') : null,
+      air ? S('h-reg', 'diag', 'Registry empresarial configurado según la guía de HCI de la versión', [], `El ImageSetConfiguration del anexo sirve de base para OpenShift y el catálogo de IBM; los repositorios exactos los indica la guía de HCI.${i.hasCA ? ' Incluye la CA del registry en la configuración del registry de HCI.' : ''}`) : null,
       S('h-ocp', 'diag', 'OpenShift operativo tras la instalación', ['oc get clusterversion', 'oc get co | grep -v -E "True +False +False"', 'oc get nodes']),
       S('h-fusion', 'diag', 'Operador de Fusion instalado', [`oc get csv -n ${FUSION_NS}`, `oc get pods -n ${FUSION_NS} | grep -v -E 'Running|Completed'`]),
     ].filter(Boolean) });
@@ -177,8 +191,14 @@ export function phases(i) {
 }
 
 /** Avisos sobre los datos introducidos. */
-export function warnings(i) {
+export function warnings(i, matrix = null) {
   const w = [];
+  const sp = matrix && i.version ? spec(matrix, i.version, i.deployment) : null;
+  const m = ocpMinor(i.ocpVersion);
+  if (sp?.ocp?.length && m && !sp.ocp.includes(m)) w.push(`OpenShift ${m} no figura entre las versiones soportadas por Fusion ${i.version} ${i.deployment.toUpperCase()} en la matriz (${sp.ocp.join(', ')}).`);
+  if (isAir(i) && i.mirrorOcp) for (const [k, l] of [['ocpMin', 'mínima'], ['ocpMax', 'máxima']]) if (i[k] && !FULL.test(i[k])) w.push(`Versión ${l} de OpenShift "${i[k]}": oc-mirror necesita la versión completa (4.X.Z), por ejemplo ${i[k]}.0 o la última z publicada.`);
+  if (isAir(i) && i.mirrorOcp && m && ((i.ocpMin && ocpMinor(i.ocpMin) !== m) || (i.ocpMax && ocpMinor(i.ocpMax) !== m))) w.push(`Las versiones a replicar no son de OpenShift ${m}: revisa el canal stable-${m}.`);
+  if (isAir(i) && /:latest$/.test(i.catalogImage)) w.push('El catálogo usa la etiqueta latest: en air-gapped es mejor una etiqueta fija para que la réplica sea reproducible.');
   if (i.deployment === 'sds' && !i.channel) w.push('Sin canal de suscripción: el YAML lleva <CANAL>. Consúltalo con el primer paso de "Instalar el operador".');
   if (isAir(i) && !i.registry) w.push('Air-gapped sin registry espejo: indica host y puerto.');
   if (isAir(i) && !ocpMinor(i.ocpVersion)) w.push('Indica la versión de OpenShift (4.X) para el índice de operadores de Red Hat y el canal de plataforma.');
@@ -188,20 +208,29 @@ export function warnings(i) {
   return w;
 }
 
-export function markdown(i, checks = {}) {
+export function markdown(i, checks = {}, matrix = null) {
   const L = [`# Runbook de instalación — IBM Storage Fusion ${i.version || ''} ${i.deployment.toUpperCase()}`, '',
-    `- Clúster: ${i.cluster && i.domain ? `${i.cluster}.${i.domain}` : '—'}`, `- Servicios: ${i.services.map((s) => SERVICE_LABELS[s] || s).join(', ') || '—'}`,
-    `- Conectividad: ${{ direct: 'salida directa', proxy: `proxy ${i.proxy || ''}`, airgap: `air-gapped (registry ${i.registry || '—'})` }[i.internet]}`, `- Generado: ${new Date().toLocaleString('es-ES')}`, ''];
-  const w = warnings(i);
+    ...(i.client ? [`- Cliente: ${i.client}`] : []), `- Clúster: ${i.cluster && i.domain ? `${i.cluster}.${i.domain}` : '—'}`, `- OpenShift: ${i.ocpVersion || '—'}`,
+    ...(i.deployment === 'sds' || isAir(i) ? [`- Catálogo de IBM: ${i.catalogImage}`] : []), `- Servicios: ${i.services.map((s) => SERVICE_LABELS[s] || s).join(', ') || '—'}`,
+    `- Conectividad: ${{ direct: 'salida directa', proxy: `proxy ${i.proxy || ''}`, airgap: `air-gapped (registry ${i.registry || '—'})` }[i.internet]}`, `- Generado: ${new Date().toLocaleString('es-ES')}${i.author ? ` por ${i.author}` : ''}`, ''];
+  const w = warnings(i, matrix);
   if (w.length) { L.push('> **Pendiente:**'); w.forEach((x) => L.push(`> - ${x}`)); L.push(''); }
   for (const p of phases(i)) {
     L.push(`## ${p.title}`, '');
     for (const s of p.steps) {
-      L.push(`- [${checks[s.id] ? 'x' : ' '}] ${s.kind === 'fix' ? '**[modifica el clúster]** ' : s.kind === 'write' ? '**[escribe en disco o registry]** ' : ''}${s.title}`);
+      L.push(`- [${checks[s.id] ? 'x' : ' '}] ${s.kind === 'fix' ? '**[modifica el clúster]** ' : s.kind === 'write' ? '**[escribe en disco o registry]** ' : s.kind === 'host' ? '**[modifica el bastión]** ' : ''}${s.title}`);
       if (s.note) L.push(`  _${s.note}_`);
       if (s.cmds.length) L.push('', '  ```bash', ...s.cmds.map((c) => '  ' + c), '  ```', '');
     }
     L.push('');
+  }
+  const annex = [];
+  if (isAir(i)) annex.push(['imageset-config.yaml', iscYaml(i)]);
+  if (i.deployment === 'sds') annex.push(['fusion-install.yaml', installYaml(i)]);
+  if (i.deployment === 'sds' && i.ocpNew) annex.push(['Fragmento de install-config.yaml', installConfigFragment(i)]);
+  if (annex.length) {
+    L.push('## Anexos', '');
+    annex.forEach(([t, y]) => L.push(`### ${t}`, '', '```yaml', y.trimEnd(), '```', ''));
   }
   return L.join('\n');
 }

@@ -54,6 +54,8 @@ const P = {
   skip: 'M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm-3.5 6.5h7v1h-7z',
   folder: 'M1 3h5l1.5 1.5H15V13H1zm1 1v8h12V5.5H7.1L5.6 4z',
   doc: 'M3 1h7l3 3v11H3zm1 1v12h8V5H9V2z',
+  compare: 'M2 2h5v12H2zm1 1v10h3V3zm6-1h5v12H9zm1 1v10h3V3z',
+  upgrade: 'M8 1.5 3 6.5l.7.7L7.5 3.4V14h1V3.4l3.8 3.8.7-.7z',
   network: 'M7.5 1h1v3h-1zM2 6h12v1H8.5v2h-1V7H2zM1 10h4v4H1zm5 0h4v4H6zm5 0h4v4h-4z',
   link: 'M6.5 9.5 9.5 6.5l.7.7-3 3zM4 8.5l-1.5 1.5a2.1 2.1 0 0 0 3 3L7 11.5l.7.7L6.2 13.7a3.1 3.1 0 0 1-4.4-4.4L3.3 7.8zm8-1L13.5 6a2.1 2.1 0 0 0-3-3L9 4.5l-.7-.7 1.5-1.5a3.1 3.1 0 0 1 4.4 4.4l-1.5 1.5z',
 };
