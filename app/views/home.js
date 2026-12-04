@@ -4,6 +4,7 @@ import { scoreRing } from '../ui/charts.js';
 import { store } from '../core/store.js';
 
 const MODULES = [
+  { path: '/survey', icon: 'report', title: 'Cuestionario de sitio', text: 'Contactos, centro de datos, red, seguridad y backup. Excel para el cliente, importación de respuestas y alertas de lo que bloquea la instalación.' },
   { path: '/sizing', icon: 'inventory', title: 'Sizing', text: 'Nodos, discos, vCPU y memoria para una capacidad y unos servicios, con los requisitos de la matriz. Sin bundle; exporta a Excel.' },
   { path: '/netplan', icon: 'network', title: 'Red HCI', text: 'Plan de IPs, DNS directo e inverso, checklist para el equipo de red y script de verificación previo a la instalación. Exporta a Excel.' },
   { path: '/collector', icon: 'terminal', title: 'Collector', text: 'Script de solo lectura (bash + oc) que se ejecuta en el entorno del cliente, con cualquier VPN, bastión o VDI.' },

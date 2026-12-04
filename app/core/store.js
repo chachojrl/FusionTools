@@ -1,7 +1,7 @@
 // Persistencia local en el navegador (IndexedDB). Nada sale del equipo.
 const DB = 'fusion-toolkit';
-const VERSION = 2;
-const STORES = ['clients', 'history', 'signatures', 'settings', 'plans'];
+const VERSION = 3;
+const STORES = ['clients', 'history', 'signatures', 'settings', 'plans', 'surveys'];
 
 let dbp = null;
 function db() {

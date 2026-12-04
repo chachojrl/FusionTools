@@ -66,3 +66,64 @@ export function csv(rows) {
   const q = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   return '﻿' + rows.map((r) => r.map(q).join(';')).join('\r\n') + '\r\n';
 }
+
+// ---------------------------------------------------------------- lectura (importar respuestas)
+
+async function inflateRaw(bytes) {
+  const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+
+/** Lee un ZIP (store o deflate) → Map(nombre → Uint8Array). */
+export async function unzip(buf) {
+  const b = new Uint8Array(buf); const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let e = -1;
+  for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('No es un fichero ZIP/XLSX válido.');
+  const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+  const dec = new TextDecoder(); const out = new Map();
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('Directorio del ZIP dañado.');
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = dec.decode(b.subarray(p + 46, p + 46 + nl));
+    const start = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
+    const data = b.subarray(start, start + csize);
+    if (method === 0) out.set(name, data);
+    else if (method === 8) out.set(name, await inflateRaw(data));
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+
+/** Lee las hojas de un .xlsx → [{ name, rows: [[texto]] }]. */
+export async function readXlsx(file) {
+  const z = await unzip(await file.arrayBuffer());
+  const dec = new TextDecoder();
+  const xml = (n) => { const d = z.get(n); return d ? new DOMParser().parseFromString(dec.decode(d), 'application/xml') : null; };
+  const txt = (el) => [...el.getElementsByTagName('t')].map((t) => t.textContent).join('');
+  const ss = xml('xl/sharedStrings.xml');
+  const shared = ss ? [...ss.getElementsByTagName('si')].map(txt) : [];
+  const wb = xml('xl/workbook.xml'), rels = xml('xl/_rels/workbook.xml.rels');
+  const target = Object.fromEntries(rels ? [...rels.getElementsByTagName('Relationship')].map((r) => [r.getAttribute('Id'), r.getAttribute('Target')]) : []);
+  const sheets = wb ? [...wb.getElementsByTagName('sheet')].map((s, i) => {
+    const id = s.getAttribute('r:id') || s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    let t = target[id] || `worksheets/sheet${i + 1}.xml`;
+    t = t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(/^\.\//, '');
+    return { name: s.getAttribute('name'), path: t };
+  }) : [{ name: 'Hoja1', path: 'xl/worksheets/sheet1.xml' }];
+  const colIdx = (ref) => { const m = /^([A-Z]+)/.exec(ref || ''); if (!m) return null; let n = 0; for (const ch of m[1]) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+  return sheets.map((s) => {
+    const d = xml(s.path); const rows = [];
+    if (d) for (const r of d.getElementsByTagName('row')) {
+      const row = []; let ci = 0;
+      for (const c of r.getElementsByTagName('c')) {
+        const i = colIdx(c.getAttribute('r')) ?? ci; ci = i + 1;
+        const t = c.getAttribute('t'); const v = c.getElementsByTagName('v')[0]?.textContent ?? '';
+        row[i] = t === 's' ? shared[+v] ?? '' : t === 'inlineStr' ? txt(c) : v;
+      }
+      rows[(+r.getAttribute('r') || rows.length + 1) - 1] = Array.from(row, (x) => x ?? '');
+    }
+    return { name: s.name, rows: Array.from(rows, (x) => x || []) };
+  });
+}
