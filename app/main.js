@@ -3,7 +3,7 @@ import { state, loadStatic, onChange } from './state.js';
 import { icon, $, esc } from './ui/dom.js';
 import { store } from './core/store.js';
 
-export const VERSION = '1.5.0';
+export const VERSION = '1.6.0';
 
 const NAV = [
   { group: null, items: [{ path: '/', label: 'Inicio', icon: 'home' }] },
@@ -11,6 +11,7 @@ const NAV = [
     { path: '/survey', label: 'Cuestionario de sitio', icon: 'report' },
     { path: '/sizing', label: 'Sizing', icon: 'inventory' },
     { path: '/netplan', label: 'Red HCI', icon: 'network' },
+    { path: '/runbook', label: 'Runbook y air-gapped', icon: 'play' },
   ] },
   { group: 'Recoger datos', items: [
     { path: '/collector', label: 'Collector', icon: 'terminal' },
@@ -43,6 +44,7 @@ const ROUTES = {
   '/survey': () => import('./views/survey.js'),
   '/sizing': () => import('./views/sizing.js'),
   '/netplan': () => import('./views/netplan.js'),
+  '/runbook': () => import('./views/runbook.js'),
   '/collector': () => import('./views/collector.js'),
   '/load': () => import('./views/load.js'),
   '/preflight': () => import('./views/checks.js').then((m) => ({ render: (el) => m.render(el, 'preflight') })),
